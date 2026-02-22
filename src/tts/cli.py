@@ -1,0 +1,247 @@
+"""Command-line interface for text-to-speech."""
+
+import argparse
+import sys
+from pathlib import Path
+
+from .client import TTSClient
+from .providers import get_provider, list_providers
+
+DEFAULT_USAGE_LOG = Path("usage.jsonl")
+
+
+def providers_command(args: argparse.Namespace) -> int:
+    """Handle the providers command."""
+    for name in list_providers():
+        try:
+            provider = get_provider(name)
+            caps = provider.capabilities
+            prompt_support = "yes" if caps.supports_voice_prompt else "no"
+            prosody_support = "yes" if caps.supports_prosody_context else "no"
+            print(f"\n{name}")
+            print(f"  Models:          {', '.join(caps.models)}")
+            print(f"  Default model:   {caps.default_model}")
+            print(f"  Audio formats:   {', '.join(caps.audio_formats)}")
+            print(f"  Max text bytes:  {caps.max_text_bytes}")
+            print(f"  Voice prompt:    {prompt_support}")
+            print(f"  Prosody context: {prosody_support}")
+        except Exception:
+            print(f"\n{name}")
+            print("  (API key not configured)")
+    return 0
+
+
+def voices_command(args: argparse.Namespace) -> int:
+    """Handle the voices command."""
+    try:
+        client = TTSClient(provider=args.provider)
+        voices = client.list_voices(
+            search=args.search,
+            language_code=getattr(args, "language", None),
+        )
+
+        if not voices:
+            print("No voices found.")
+            return 0
+
+        for v in voices:
+            labels_str = ", ".join(f"{k}={val}" for k, val in v.labels.items()) if v.labels else ""
+            lang_str = ", ".join(v.language_codes) if v.language_codes else ""
+            extra = f"  {lang_str}" if lang_str else ""
+            print(f"  {v.name:<25} {v.voice_id:<25} {v.category or '':<12} {labels_str}{extra}")
+
+        print(f"\n{len(voices)} voice(s) found.")
+        return 0
+
+    except Exception as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+
+
+def test_command(args: argparse.Namespace) -> int:
+    """Handle the test command."""
+    output_path = Path(args.output)
+
+    try:
+        client = TTSClient(provider=args.provider, usage_log=DEFAULT_USAGE_LOG)
+        print(f"Generating test audio for voice {args.voice_id} ({args.provider})...")
+
+        model = args.model if args.model else None
+        result = client.generate_audio(
+            text=args.text,
+            voice_id=args.voice_id,
+            model_id=model,
+            prompt=getattr(args, "prompt", None),
+            language_code=getattr(args, "language", None),
+        )
+
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(output_path, "wb") as f:
+            f.write(result.audio_data)
+
+        print(f"Test audio saved to: {output_path}")
+        return 0
+
+    except Exception as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+
+
+def generate_command(args: argparse.Namespace) -> int:
+    """Handle the generate command."""
+    text_path = Path(args.text_file)
+    output_dir = Path(args.output_dir)
+
+    if not text_path.exists():
+        print(f"Error: File not found: {text_path}", file=sys.stderr)
+        return 1
+
+    output_path = output_dir / args.filename
+
+    try:
+        client = TTSClient(provider=args.provider, usage_log=DEFAULT_USAGE_LOG)
+        model = args.model if args.model else None
+        client.generate_file(
+            text_path=text_path,
+            output_path=output_path,
+            voice_id=args.voice,
+            model_id=model,
+            prompt=getattr(args, "prompt", None),
+            language_code=getattr(args, "language", None),
+        )
+        return 0
+
+    except Exception as e:
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+
+
+def main() -> int:
+    """Main entry point for the CLI."""
+    parser = argparse.ArgumentParser(
+        prog="tts",
+        description="Multi-provider text-to-speech CLI",
+    )
+    parser.add_argument(
+        "--provider", "-p",
+        type=str,
+        choices=list_providers(),
+        default="elevenlabs",
+        help="TTS provider (default: elevenlabs)",
+    )
+    subparsers = parser.add_subparsers(dest="command", help="Available commands")
+
+    # providers command
+    subparsers.add_parser("providers", help="List available TTS providers and capabilities")
+
+    # voices command
+    voices_parser = subparsers.add_parser("voices", help="List available voices")
+    voices_parser.add_argument(
+        "--search",
+        type=str,
+        default=None,
+        help="Search query to filter voices",
+    )
+    voices_parser.add_argument(
+        "--language",
+        type=str,
+        default=None,
+        help="Language code filter (e.g., en-US)",
+    )
+
+    # test command
+    test_parser = subparsers.add_parser(
+        "test", help="Generate a short test audio clip for a voice"
+    )
+    test_parser.add_argument("voice_id", type=str, help="Voice ID to test")
+    test_parser.add_argument(
+        "--text",
+        type=str,
+        default="Hello, this is a voice test. The quick brown fox jumps over the lazy dog.",
+        help="Text to speak (default: short test sentence)",
+    )
+    test_parser.add_argument(
+        "--output", "-o",
+        type=str,
+        default="test.mp3",
+        help="Output file path (default: test.mp3)",
+    )
+    test_parser.add_argument(
+        "--model", "-m",
+        type=str,
+        default=None,
+        help="Model ID (default: provider default)",
+    )
+    test_parser.add_argument(
+        "--prompt",
+        type=str,
+        default=None,
+        help="Emotional/style prompt (Gemini TTS only)",
+    )
+    test_parser.add_argument(
+        "--language",
+        type=str,
+        default=None,
+        help="Language code (e.g., en-US; Google only)",
+    )
+
+    # generate command
+    gen_parser = subparsers.add_parser(
+        "generate", help="Generate full audio from a text file"
+    )
+    gen_parser.add_argument("text_file", type=str, help="Path to the text file (.md or .txt)")
+    gen_parser.add_argument("output_dir", type=str, help="Output directory for the audio file")
+    gen_parser.add_argument(
+        "--voice", "-v",
+        type=str,
+        required=True,
+        help="Voice ID to use",
+    )
+    gen_parser.add_argument(
+        "--model", "-m",
+        type=str,
+        default=None,
+        help="Model ID (default: provider default)",
+    )
+    gen_parser.add_argument(
+        "--filename",
+        type=str,
+        default="audio.mp3",
+        help="Output filename (default: audio.mp3)",
+    )
+    gen_parser.add_argument(
+        "--prompt",
+        type=str,
+        default=None,
+        help="Emotional/style prompt (Gemini TTS only)",
+    )
+    gen_parser.add_argument(
+        "--language",
+        type=str,
+        default=None,
+        help="Language code (e.g., en-US; Google only)",
+    )
+
+    args = parser.parse_args()
+
+    if args.command is None:
+        parser.print_help()
+        return 0
+
+    if args.command == "providers":
+        return providers_command(args)
+
+    if args.command == "voices":
+        return voices_command(args)
+
+    if args.command == "test":
+        return test_command(args)
+
+    if args.command == "generate":
+        return generate_command(args)
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

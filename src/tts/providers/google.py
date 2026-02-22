@@ -1,0 +1,233 @@
+"""Google Cloud TTS provider (Chirp 3 HD + Gemini TTS)."""
+
+from google.api_core.client_options import ClientOptions
+from google.cloud import texttospeech_v1 as tts
+
+from ..models import ProviderCapabilities, TTSResult, VoiceInfo
+from .base import BaseTTSProvider
+
+# Models that use the Gemini TTS engine (short voice names, model_name param, prompt support)
+_GEMINI_MODELS = {"gemini-2.5-flash-tts", "gemini-2.5-pro-tts"}
+
+# Chirp 3 HD uses prefixed voice names like "en-US-Chirp3-HD-Charon"
+_CHIRP3_HD_MODEL = "chirp3-hd"
+
+# Known Chirp 3 / Gemini voice short names
+_VOICE_SHORT_NAMES = [
+    "Aoede", "Charon", "Fenrir", "Kore", "Leda", "Orus", "Puck", "Zephyr",
+    "Achernar", "Autonoe", "Callirrhoe", "Despina", "Erinome", "Gacrux",
+    "Isonoe", "Juliet", "Keid", "Laomedeia", "Mimas", "Narvi", "Opher",
+    "Proteus", "Rasalgethi", "Sadachbia", "Schedar", "Sulafat", "Umbriel",
+    "Vindemiatrix", "Zubenelgenubi",
+]
+
+
+class GoogleTTSProvider(BaseTTSProvider):
+    """TTS provider using Google Cloud Text-to-Speech API.
+
+    Supports three models:
+    - chirp3-hd: High-quality neural voice (1M chars/month free tier)
+    - gemini-2.5-flash-tts: Fast Gemini TTS with emotional prompt support
+    - gemini-2.5-pro-tts: Highest quality Gemini TTS with emotional prompt support
+    """
+
+    ENV_KEYS = ["GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS"]
+
+    def __init__(self, api_key: str | None = None):
+        super().__init__(api_key)
+        self._client: tts.TextToSpeechClient | None = None
+
+    @property
+    def name(self) -> str:
+        return "google"
+
+    @property
+    def capabilities(self) -> ProviderCapabilities:
+        return ProviderCapabilities(
+            models=[_CHIRP3_HD_MODEL, "gemini-2.5-flash-tts", "gemini-2.5-pro-tts"],
+            default_model=_CHIRP3_HD_MODEL,
+            audio_formats=["MP3", "LINEAR16", "OGG_OPUS", "MULAW", "ALAW"],
+            default_audio_format="MP3",
+            max_text_bytes=4000,
+            supports_prosody_context=False,
+            supports_voice_prompt=True,
+            supports_ssml=True,
+        )
+
+    def _get_client(self) -> tts.TextToSpeechClient:
+        if self._client is not None:
+            return self._client
+
+        import os
+
+        # Try API key first (reuses existing GOOGLE_API_KEY from Gemini image gen)
+        api_key = self._api_key or os.environ.get("GOOGLE_API_KEY")
+        if api_key:
+            client_options = ClientOptions(
+                api_key=api_key,
+                api_endpoint="texttospeech.googleapis.com",
+            )
+            self._client = tts.TextToSpeechClient(client_options=client_options)
+            return self._client
+
+        # Fall back to Application Default Credentials
+        adc_path = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS")
+        if adc_path:
+            self._client = tts.TextToSpeechClient()
+            return self._client
+
+        raise ValueError(
+            "Google Cloud TTS requires authentication. "
+            "Set GOOGLE_API_KEY or GOOGLE_APPLICATION_CREDENTIALS."
+        )
+
+    def _build_voice_name(self, voice_id: str, model: str, language_code: str) -> str:
+        """Build the full voice name based on model type.
+
+        Chirp 3 HD uses prefixed names: "Charon" → "en-US-Chirp3-HD-Charon"
+        Gemini models use short names directly: "Charon"
+        """
+        if model == _CHIRP3_HD_MODEL:
+            # If already prefixed, return as-is
+            if "-Chirp3-HD-" in voice_id:
+                return voice_id
+            return f"{language_code}-Chirp3-HD-{voice_id}"
+        # Gemini models use short voice names
+        return voice_id
+
+    def _audio_encoding(self, audio_format: str) -> tts.AudioEncoding:
+        """Map format string to AudioEncoding enum."""
+        mapping = {
+            "MP3": tts.AudioEncoding.MP3,
+            "LINEAR16": tts.AudioEncoding.LINEAR16,
+            "OGG_OPUS": tts.AudioEncoding.OGG_OPUS,
+            "MULAW": tts.AudioEncoding.MULAW,
+            "ALAW": tts.AudioEncoding.ALAW,
+        }
+        return mapping.get(audio_format, tts.AudioEncoding.MP3)
+
+    def _mime_type(self, audio_format: str) -> str:
+        """Map format string to MIME type."""
+        mapping = {
+            "MP3": "audio/mpeg",
+            "LINEAR16": "audio/wav",
+            "OGG_OPUS": "audio/ogg",
+            "MULAW": "audio/basic",
+            "ALAW": "audio/basic",
+        }
+        return mapping.get(audio_format, "audio/mpeg")
+
+    def generate_audio(
+        self,
+        text: str,
+        voice_id: str,
+        model: str | None = None,
+        audio_format: str | None = None,
+        prompt: str | None = None,
+        previous_text: str | None = None,
+        next_text: str | None = None,
+        language_code: str | None = None,
+    ) -> TTSResult:
+        caps = self.capabilities
+        model = model or caps.default_model
+        audio_format = audio_format or caps.default_audio_format
+        language_code = language_code or "en-US"
+
+        self.validate_params(model=model, audio_format=audio_format)
+
+        # Build synthesis input — prompt only supported by Gemini models
+        input_kwargs: dict = {"text": text}
+        if prompt and model in _GEMINI_MODELS:
+            input_kwargs["prompt"] = prompt
+        synthesis_input = tts.SynthesisInput(**input_kwargs)
+
+        # Build voice selection
+        voice_name = self._build_voice_name(voice_id, model, language_code)
+        voice_kwargs: dict = {
+            "language_code": language_code,
+            "name": voice_name,
+        }
+        # Gemini models require model_name parameter
+        if model in _GEMINI_MODELS:
+            voice_kwargs["model_name"] = model
+        voice_params = tts.VoiceSelectionParams(**voice_kwargs)
+
+        # Audio config
+        audio_config = tts.AudioConfig(
+            audio_encoding=self._audio_encoding(audio_format),
+        )
+
+        # Synthesize
+        client = self._get_client()
+        response = client.synthesize_speech(
+            input=synthesis_input,
+            voice=voice_params,
+            audio_config=audio_config,
+        )
+
+        return TTSResult(
+            audio_data=response.audio_content,
+            mime_type=self._mime_type(audio_format),
+            provider=self.name,
+            model=model,
+            metadata={
+                "audio_format": audio_format,
+                "voice_name": voice_name,
+                "language_code": language_code,
+                "prompt": prompt,
+            },
+        )
+
+    def list_voices(
+        self,
+        language_code: str | None = None,
+        search: str | None = None,
+    ) -> list[VoiceInfo]:
+        client = self._get_client()
+
+        request_kwargs: dict = {}
+        if language_code:
+            request_kwargs["language_code"] = language_code
+
+        response = client.list_voices(**request_kwargs)
+
+        voices = []
+        for voice in response.voices:
+            # Filter to Chirp3-HD and Gemini voices only
+            is_chirp3 = "Chirp3-HD" in voice.name
+            is_gemini = any(voice.name == short for short in _VOICE_SHORT_NAMES)
+            if not is_chirp3 and not is_gemini:
+                continue
+
+            # Extract short name from prefixed Chirp3 names
+            short_name = voice.name
+            if is_chirp3 and "-Chirp3-HD-" in voice.name:
+                short_name = voice.name.split("-Chirp3-HD-")[-1]
+
+            # Apply search filter
+            if search and search.lower() not in voice.name.lower():
+                continue
+
+            lang_codes = list(voice.language_codes)
+            gender = tts.SsmlVoiceGender(voice.ssml_gender).name.lower()
+
+            voices.append(
+                VoiceInfo(
+                    voice_id=short_name,
+                    name=voice.name,
+                    provider=self.name,
+                    category="chirp3-hd" if is_chirp3 else "gemini",
+                    labels={"gender": gender},
+                    language_codes=lang_codes,
+                )
+            )
+
+        # Deduplicate — same short name may appear multiple times for Chirp3 + Gemini
+        seen: set[str] = set()
+        unique: list[VoiceInfo] = []
+        for v in voices:
+            if v.voice_id not in seen:
+                seen.add(v.voice_id)
+                unique.append(v)
+
+        return unique

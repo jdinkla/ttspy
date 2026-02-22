@@ -1,0 +1,41 @@
+"""Data models for TTS providers."""
+
+from dataclasses import dataclass, field
+
+from pydantic import BaseModel, Field
+
+
+class VoiceInfo(BaseModel):
+    """Information about a TTS voice."""
+
+    voice_id: str = Field(description="Unique voice identifier")
+    name: str = Field(description="Voice name")
+    provider: str = Field(default="", description="Provider name (elevenlabs, google)")
+    category: str | None = Field(default=None, description="Voice category (e.g., premade, cloned)")
+    labels: dict[str, str] = Field(default_factory=dict, description="Voice labels (accent, gender, etc.)")
+    language_codes: list[str] = Field(default_factory=list, description="Supported language codes")
+
+
+@dataclass
+class TTSResult:
+    """Result of a TTS generation request."""
+
+    audio_data: bytes
+    mime_type: str
+    provider: str
+    model: str
+    metadata: dict = field(default_factory=dict)
+
+
+@dataclass
+class ProviderCapabilities:
+    """Capabilities and constraints for a TTS provider."""
+
+    models: list[str]
+    default_model: str
+    audio_formats: list[str]
+    default_audio_format: str
+    max_text_bytes: int
+    supports_prosody_context: bool
+    supports_voice_prompt: bool
+    supports_ssml: bool
