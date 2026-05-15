@@ -2,7 +2,7 @@
 
 Your text has things to say. Let it.
 
-ttspy turns text files into spoken audio through ElevenLabs and Google Cloud TTS — same interface, your choice of voice. It handles the unglamorous parts: stripping markdown, normalizing `$18,440` into words a voice engine won't butcher, chunking long documents at paragraph boundaries so prosody doesn't fall off a cliff mid-sentence.
+ttspy turns text files into spoken audio through ElevenLabs, Google Cloud TTS, and OpenAI — same interface, your choice of voice. It handles the unglamorous parts: stripping markdown, normalizing `$18,440` into words a voice engine won't butcher, chunking long documents at paragraph boundaries so prosody doesn't fall off a cliff mid-sentence.
 
 ## Quick start
 
@@ -13,9 +13,9 @@ uv sync
 Set at least one provider key:
 
 ```bash
-export ELEVEN_API_KEY="..."
-# or
+export ELEVENLABS_API_KEY="..."
 export GOOGLE_APPLICATION_CREDENTIALS="/path/to/credentials.json"
+export OPENAI_API_KEY="..."
 ```
 
 Then:
@@ -27,22 +27,30 @@ tts providers
 # Browse voices
 tts -p google voices --language en-US
 tts voices --search "aria"
+tts -p openai voices
 
 # Kick the tires
 tts test JjBhfJVAfOjsOoOdssMk
+tts -p openai test alloy --text "Hello world"
 
 # The real deal — feed it a file, get audio back
 tts generate article.md output/ --voice JjBhfJVAfOjsOoOdssMk
+
+# Check whether declared models still match what each provider's API exposes
+tts audit
+tts audit --provider openai --format json
+tts audit --strict   # exit 1 on drift (for CI)
 ```
 
 ## Providers
 
 | Provider | Models | Notable features |
 |---|---|---|
-| **ElevenLabs** | eleven_multilingual_v2, eleven_turbo_v2_5 | Prosody context (previous/next chunk awareness) |
-| **Google Cloud TTS** | Chirp 3 HD, Gemini | Voice prompts for emotional/style control |
+| **ElevenLabs** | eleven_v3, eleven_multilingual_v2, eleven_turbo_v2_5, eleven_flash_v2_5, eleven_turbo_v2 | Prosody context (previous/next chunk awareness) |
+| **Google Cloud TTS** | chirp3-hd, gemini-2.5-flash-tts, gemini-2.5-pro-tts, gemini-3.1-flash-tts | Voice prompts for emotional/style control |
+| **OpenAI** | gpt-4o-mini-tts, tts-1-hd, tts-1 | Natural-language instructions for tone/style |
 
-The client adapts automatically — prosody context only goes to ElevenLabs, voice prompts only to Gemini. You don't manage the differences, the adapter does.
+The client adapts automatically — prosody context only goes to ElevenLabs, voice prompts to Gemini and OpenAI (mapped to OpenAI's `instructions`). You don't manage the differences, the adapter does.
 
 ## What happens to your text
 

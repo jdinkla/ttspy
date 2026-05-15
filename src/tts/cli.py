@@ -1,6 +1,7 @@
 """Command-line interface for text-to-speech."""
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -116,6 +117,95 @@ def generate_command(args: argparse.Namespace) -> int:
         return 1
 
 
+def _audit_one_provider(name: str) -> dict:
+    """Audit a single provider: compare declared models vs live API."""
+    entry: dict = {"provider": name}
+    try:
+        provider = get_provider(name)
+    except Exception as e:
+        entry["error"] = f"could not construct: {e}"
+        return entry
+
+    entry["declared_models"] = list(provider.capabilities.models)
+    entry["default_model"] = provider.capabilities.default_model
+
+    try:
+        live_models = provider.list_models()
+    except Exception as e:
+        entry["live_models"] = None
+        entry["live_models_error"] = str(e)
+        return entry
+
+    entry["live_models"] = live_models
+    if live_models is not None:
+        declared = set(entry["declared_models"])
+        live = set(live_models)
+        entry["added"] = sorted(live - declared)
+        entry["removed"] = sorted(declared - live)
+        entry["drift"] = bool(entry["added"] or entry["removed"])
+    else:
+        entry["drift"] = False
+
+    try:
+        voices = provider.list_voices()
+        entry["live_voice_count"] = len(voices)
+    except Exception as e:
+        entry["live_voice_count"] = None
+        entry["live_voices_error"] = str(e)
+
+    return entry
+
+
+def _print_audit_table(report: list[dict]) -> None:
+    for entry in report:
+        name = entry["provider"]
+        print(f"\n{name}")
+        if "error" in entry:
+            print(f"  ({entry['error']})")
+            continue
+        declared = entry.get("declared_models", [])
+        print(f"  Declared models: {', '.join(declared)}")
+        print(f"  Default model:   {entry.get('default_model', '-')}")
+        live = entry.get("live_models")
+        if live is None:
+            err = entry.get("live_models_error")
+            if err:
+                print(f"  Live models:     (error: {err})")
+            else:
+                print("  Live models:     (not available via API)")
+        else:
+            print(f"  Live models:     {', '.join(live) if live else '(none)'}")
+            added = entry.get("added", [])
+            removed = entry.get("removed", [])
+            if added:
+                print(f"  + Added (in live, not declared):   {', '.join(added)}")
+            if removed:
+                print(f"  - Removed (in declared, not live): {', '.join(removed)}")
+            if not added and not removed:
+                print("  No drift.")
+        voice_count = entry.get("live_voice_count")
+        if voice_count is not None:
+            print(f"  Live voices:     {voice_count}")
+        elif "live_voices_error" in entry:
+            print(f"  Live voices:     (error: {entry['live_voices_error']})")
+
+
+def audit_command(args: argparse.Namespace) -> int:
+    """Handle the audit command — compare declared models/voices vs live API."""
+    targets = [args.provider] if args.provider else list_providers()
+    report = [_audit_one_provider(name) for name in targets]
+
+    if args.format == "json":
+        print(json.dumps(report, indent=2))
+    else:
+        _print_audit_table(report)
+
+    if args.strict:
+        any_drift = any(entry.get("drift") for entry in report)
+        return 1 if any_drift else 0
+    return 0
+
+
 def main() -> int:
     """Main entry point for the CLI."""
     parser = argparse.ArgumentParser(
@@ -222,6 +312,30 @@ def main() -> int:
         help="Language code (e.g., en-US; Google only)",
     )
 
+    # audit command
+    audit_parser = subparsers.add_parser(
+        "audit",
+        help="Compare declared models/voices against each provider's live API",
+    )
+    audit_parser.add_argument(
+        "--provider",
+        type=str,
+        choices=list_providers(),
+        default=None,
+        help="Limit audit to a single provider (default: all)",
+    )
+    audit_parser.add_argument(
+        "--format",
+        choices=["table", "json"],
+        default="table",
+        help="Output format (default: table)",
+    )
+    audit_parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Exit with code 1 if any provider has drift",
+    )
+
     args = parser.parse_args()
 
     if args.command is None:
@@ -239,6 +353,9 @@ def main() -> int:
 
     if args.command == "generate":
         return generate_command(args)
+
+    if args.command == "audit":
+        return audit_command(args)
 
     return 0
 

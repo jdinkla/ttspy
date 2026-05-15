@@ -22,7 +22,13 @@ class ElevenLabsProvider(BaseTTSProvider):
     @property
     def capabilities(self) -> ProviderCapabilities:
         return ProviderCapabilities(
-            models=["eleven_multilingual_v2", "eleven_turbo_v2_5", "eleven_turbo_v2"],
+            models=[
+                "eleven_v3",
+                "eleven_multilingual_v2",
+                "eleven_turbo_v2_5",
+                "eleven_flash_v2_5",
+                "eleven_turbo_v2",
+            ],
             default_model="eleven_multilingual_v2",
             audio_formats=["mp3_44100_128", "mp3_22050_32", "pcm_16000", "pcm_22050"],
             default_audio_format="mp3_44100_128",
@@ -77,6 +83,11 @@ class ElevenLabsProvider(BaseTTSProvider):
             model=model,
             metadata={"audio_format": audio_format},
         )
+
+    def list_models(self) -> list[str] | None:
+        client = self._get_client()
+        models = client.models.list()
+        return [m.model_id for m in models if m.can_do_text_to_speech]
 
     def list_voices(
         self,

@@ -8,7 +8,13 @@ from tts.models import ProviderCapabilities, TTSResult, VoiceInfo
 @pytest.fixture
 def elevenlabs_capabilities() -> ProviderCapabilities:
     return ProviderCapabilities(
-        models=["eleven_multilingual_v2", "eleven_turbo_v2_5", "eleven_turbo_v2"],
+        models=[
+            "eleven_v3",
+            "eleven_multilingual_v2",
+            "eleven_turbo_v2_5",
+            "eleven_flash_v2_5",
+            "eleven_turbo_v2",
+        ],
         default_model="eleven_multilingual_v2",
         audio_formats=["mp3_44100_128", "mp3_22050_32", "pcm_16000", "pcm_22050"],
         default_audio_format="mp3_44100_128",
@@ -22,7 +28,12 @@ def elevenlabs_capabilities() -> ProviderCapabilities:
 @pytest.fixture
 def google_capabilities() -> ProviderCapabilities:
     return ProviderCapabilities(
-        models=["chirp3-hd", "gemini-2.5-flash-tts", "gemini-2.5-pro-tts"],
+        models=[
+            "chirp3-hd",
+            "gemini-2.5-flash-tts",
+            "gemini-2.5-pro-tts",
+            "gemini-3.1-flash-tts",
+        ],
         default_model="chirp3-hd",
         audio_formats=["MP3", "LINEAR16", "OGG_OPUS", "MULAW", "ALAW"],
         default_audio_format="MP3",
@@ -30,6 +41,20 @@ def google_capabilities() -> ProviderCapabilities:
         supports_prosody_context=False,
         supports_voice_prompt=True,
         supports_ssml=True,
+    )
+
+
+@pytest.fixture
+def openai_capabilities() -> ProviderCapabilities:
+    return ProviderCapabilities(
+        models=["gpt-4o-mini-tts", "tts-1-hd", "tts-1"],
+        default_model="gpt-4o-mini-tts",
+        audio_formats=["mp3", "opus", "aac", "flac", "wav", "pcm"],
+        default_audio_format="mp3",
+        max_text_bytes=4096,
+        supports_prosody_context=False,
+        supports_voice_prompt=True,
+        supports_ssml=False,
     )
 
 

@@ -5,12 +5,14 @@ from typing import Literal
 from .base import BaseTTSProvider
 from .elevenlabs import ElevenLabsProvider
 from .google import GoogleTTSProvider
+from .openai import OpenAIProvider
 
-ProviderName = Literal["elevenlabs", "google"]
+ProviderName = Literal["elevenlabs", "google", "openai"]
 
 _PROVIDERS: dict[str, type[BaseTTSProvider]] = {
     "elevenlabs": ElevenLabsProvider,
     "google": GoogleTTSProvider,
+    "openai": OpenAIProvider,
 }
 
 
@@ -18,7 +20,7 @@ def get_provider(name: str, api_key: str | None = None) -> BaseTTSProvider:
     """Get a provider instance by name.
 
     Args:
-        name: Provider name (elevenlabs, google).
+        name: Provider name (elevenlabs, google, openai).
         api_key: Optional API key to pass to the provider.
 
     Returns:
@@ -46,6 +48,7 @@ __all__ = [
     "BaseTTSProvider",
     "ElevenLabsProvider",
     "GoogleTTSProvider",
+    "OpenAIProvider",
     "ProviderName",
     "get_provider",
     "list_providers",

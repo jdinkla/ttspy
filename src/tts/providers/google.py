@@ -7,7 +7,7 @@ from ..models import ProviderCapabilities, TTSResult, VoiceInfo
 from .base import BaseTTSProvider
 
 # Models that use the Gemini TTS engine (short voice names, model_name param, prompt support)
-_GEMINI_MODELS = {"gemini-2.5-flash-tts", "gemini-2.5-pro-tts"}
+_GEMINI_MODELS = {"gemini-2.5-flash-tts", "gemini-2.5-pro-tts", "gemini-3.1-flash-tts"}
 
 # Chirp 3 HD uses prefixed voice names like "en-US-Chirp3-HD-Charon"
 _CHIRP3_HD_MODEL = "chirp3-hd"
@@ -25,10 +25,11 @@ _VOICE_SHORT_NAMES = [
 class GoogleTTSProvider(BaseTTSProvider):
     """TTS provider using Google Cloud Text-to-Speech API.
 
-    Supports three models:
+    Supports four models:
     - chirp3-hd: High-quality neural voice (1M chars/month free tier)
     - gemini-2.5-flash-tts: Fast Gemini TTS with emotional prompt support
     - gemini-2.5-pro-tts: Highest quality Gemini TTS with emotional prompt support
+    - gemini-3.1-flash-tts: Newest Gemini TTS with audio tags and SynthID watermark
     """
 
     ENV_KEYS = ["GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS"]
@@ -44,7 +45,12 @@ class GoogleTTSProvider(BaseTTSProvider):
     @property
     def capabilities(self) -> ProviderCapabilities:
         return ProviderCapabilities(
-            models=[_CHIRP3_HD_MODEL, "gemini-2.5-flash-tts", "gemini-2.5-pro-tts"],
+            models=[
+                _CHIRP3_HD_MODEL,
+                "gemini-2.5-flash-tts",
+                "gemini-2.5-pro-tts",
+                "gemini-3.1-flash-tts",
+            ],
             default_model=_CHIRP3_HD_MODEL,
             audio_formats=["MP3", "LINEAR16", "OGG_OPUS", "MULAW", "ALAW"],
             default_audio_format="MP3",

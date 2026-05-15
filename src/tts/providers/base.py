@@ -70,6 +70,15 @@ class BaseTTSProvider(ABC):
         """
         ...
 
+    def list_models(self) -> list[str] | None:
+        """Return live-discovered TTS model IDs from the provider's API.
+
+        Returns:
+            List of model IDs, or None if the provider has no model-listing
+            endpoint (e.g. Google Cloud TTS). Default: None.
+        """
+        return None
+
     def validate_params(self, model: str | None = None, audio_format: str | None = None) -> None:
         """Validate parameters against provider capabilities.
 
