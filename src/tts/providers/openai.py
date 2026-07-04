@@ -13,13 +13,18 @@ _BUILTIN_MODELS = ProviderModels(
 )
 
 # Voices documented by OpenAI's TTS API. Hardcoded because OpenAI exposes no
-# voice-list endpoint; mirrors the Literal in openai.types.audio.speech_create_params.
+# voice-list endpoint; superset of the Literal in
+# openai.types.audio.speech_create_params (fable/nova/onyx are documented and
+# accepted by the API but absent from the SDK Literal, which also allows str).
 _VOICES = [
     "alloy",
     "ash",
     "ballad",
     "coral",
     "echo",
+    "fable",
+    "nova",
+    "onyx",
     "sage",
     "shimmer",
     "verse",

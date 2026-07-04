@@ -28,6 +28,7 @@ providers:
       - eleven_multilingual_v2
       - eleven_turbo_v2_5
       - eleven_flash_v2_5
+      - eleven_flash_v2
       - eleven_turbo_v2
 
   google:
@@ -36,4 +37,5 @@ providers:
       - chirp3-hd
       - gemini-2.5-flash-tts
       - gemini-2.5-pro-tts
-      - gemini-3.1-flash-tts
+      - gemini-2.5-flash-lite-preview-tts
+      - gemini-3.1-flash-tts-preview
