@@ -52,6 +52,26 @@ tts audit --strict   # exit 1 on drift (for CI)
 
 The client adapts automatically — prosody context only goes to ElevenLabs, voice prompts to Gemini and OpenAI (mapped to OpenAI's `instructions`). You don't manage the differences, the adapter does.
 
+## Configuring models
+
+TTS providers ship new models faster than this library gets released, so the model lists above aren't hardcoded — they live in [`src/tts/model_config.yaml`](src/tts/model_config.yaml):
+
+```yaml
+providers:
+  openai:
+    default_model: gpt-4o-mini-tts
+    models: [gpt-4o-mini-tts, tts-1-hd, tts-1]
+  # elevenlabs, google …
+```
+
+To add or switch a model, edit that file — no code change. Point `$TTSPY_MODEL_CONFIG` at your own file to override the packaged one:
+
+```bash
+export TTSPY_MODEL_CONFIG=/path/to/model_config.yaml
+```
+
+Anything you omit (a provider, a key, the whole file) falls back to the built-in defaults baked into each provider, so a partial config is always safe. Run `tts audit` to see when a list has drifted from what a provider's live API actually exposes, then reconcile by editing the YAML. Only `models` and `default_model` are configurable; audio formats and feature flags track the SDK and stay in code.
+
 ## What happens to your text
 
 ```

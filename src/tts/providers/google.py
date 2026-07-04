@@ -3,14 +3,31 @@
 from google.api_core.client_options import ClientOptions
 from google.cloud import texttospeech_v1 as tts
 
+from ..model_config import ProviderModels, provider_models
 from ..models import ProviderCapabilities, TTSResult, VoiceInfo
 from .base import BaseTTSProvider
 
-# Models that use the Gemini TTS engine (short voice names, model_name param, prompt support)
-_GEMINI_MODELS = {"gemini-2.5-flash-tts", "gemini-2.5-pro-tts", "gemini-3.1-flash-tts"}
-
 # Chirp 3 HD uses prefixed voice names like "en-US-Chirp3-HD-Charon"
 _CHIRP3_HD_MODEL = "chirp3-hd"
+
+
+def _is_gemini_model(model: str) -> bool:
+    """Whether a model uses the Gemini TTS engine (short voice names,
+    ``model_name`` param, prompt support). Name-based so new Gemini models added
+    via model_config.yaml route correctly without a code change."""
+    return model.startswith("gemini")
+
+
+# Built-in fallback used when model_config.yaml has no google entry.
+_BUILTIN_MODELS = ProviderModels(
+    models=[
+        _CHIRP3_HD_MODEL,
+        "gemini-2.5-flash-tts",
+        "gemini-2.5-pro-tts",
+        "gemini-3.1-flash-tts",
+    ],
+    default_model=_CHIRP3_HD_MODEL,
+)
 
 # Known Chirp 3 / Gemini voice short names
 _VOICE_SHORT_NAMES = [
@@ -44,14 +61,10 @@ class GoogleTTSProvider(BaseTTSProvider):
 
     @property
     def capabilities(self) -> ProviderCapabilities:
+        cfg = provider_models(self.name, _BUILTIN_MODELS)
         return ProviderCapabilities(
-            models=[
-                _CHIRP3_HD_MODEL,
-                "gemini-2.5-flash-tts",
-                "gemini-2.5-pro-tts",
-                "gemini-3.1-flash-tts",
-            ],
-            default_model=_CHIRP3_HD_MODEL,
+            models=cfg.models,
+            default_model=cfg.default_model,
             audio_formats=["MP3", "LINEAR16", "OGG_OPUS", "MULAW", "ALAW"],
             default_audio_format="MP3",
             max_text_bytes=4000,
@@ -143,7 +156,7 @@ class GoogleTTSProvider(BaseTTSProvider):
 
         # Build synthesis input — prompt only supported by Gemini models
         input_kwargs: dict = {"text": text}
-        if prompt and model in _GEMINI_MODELS:
+        if prompt and _is_gemini_model(model):
             input_kwargs["prompt"] = prompt
         synthesis_input = tts.SynthesisInput(**input_kwargs)
 
@@ -154,7 +167,7 @@ class GoogleTTSProvider(BaseTTSProvider):
             "name": voice_name,
         }
         # Gemini models require model_name parameter
-        if model in _GEMINI_MODELS:
+        if _is_gemini_model(model):
             voice_kwargs["model_name"] = model
         voice_params = tts.VoiceSelectionParams(**voice_kwargs)
 

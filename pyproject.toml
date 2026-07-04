@@ -8,6 +8,7 @@ dependencies = [
     "elevenlabs>=2.36,<3.0",
     "google-cloud-texttospeech>=2.34,<3.0",
     "openai>=2.0,<3.0",
+    "pyyaml>=6.0,<7.0",
 ]
 
 [project.scripts]

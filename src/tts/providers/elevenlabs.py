@@ -2,8 +2,21 @@
 
 from elevenlabs.client import ElevenLabs
 
+from ..model_config import ProviderModels, provider_models
 from ..models import ProviderCapabilities, TTSResult, VoiceInfo
 from .base import BaseTTSProvider
+
+# Built-in fallback used when model_config.yaml has no elevenlabs entry.
+_BUILTIN_MODELS = ProviderModels(
+    models=[
+        "eleven_v3",
+        "eleven_multilingual_v2",
+        "eleven_turbo_v2_5",
+        "eleven_flash_v2_5",
+        "eleven_turbo_v2",
+    ],
+    default_model="eleven_multilingual_v2",
+)
 
 
 class ElevenLabsProvider(BaseTTSProvider):
@@ -21,15 +34,10 @@ class ElevenLabsProvider(BaseTTSProvider):
 
     @property
     def capabilities(self) -> ProviderCapabilities:
+        cfg = provider_models(self.name, _BUILTIN_MODELS)
         return ProviderCapabilities(
-            models=[
-                "eleven_v3",
-                "eleven_multilingual_v2",
-                "eleven_turbo_v2_5",
-                "eleven_flash_v2_5",
-                "eleven_turbo_v2",
-            ],
-            default_model="eleven_multilingual_v2",
+            models=cfg.models,
+            default_model=cfg.default_model,
             audio_formats=["mp3_44100_128", "mp3_22050_32", "pcm_16000", "pcm_22050"],
             default_audio_format="mp3_44100_128",
             max_text_bytes=5000,

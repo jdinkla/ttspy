@@ -1,0 +1,39 @@
+# TTS model configuration
+#
+# Lets each provider's valid model list and default be updated without editing
+# code. Run `tts audit` to see when these have drifted from a provider's live
+# API, then bump the entries here (in lockstep with the SDK version in
+# pyproject.toml when a provider announces a new model).
+#
+# Resolution order: $TTSPY_MODEL_CONFIG (external file) > this packaged file.
+# Any missing provider, key, or the whole file falls back to the built-in
+# constants in src/tts/providers/*.py, so a partial config is always safe.
+#
+# Only `models` (the valid list) and `default_model` are configured here. The
+# rest of each provider's capabilities (audio formats, byte limits, feature
+# flags) track the SDK/API surface and stay in code.
+
+providers:
+  openai:
+    default_model: gpt-4o-mini-tts
+    models:
+      - gpt-4o-mini-tts
+      - tts-1-hd
+      - tts-1
+
+  elevenlabs:
+    default_model: eleven_multilingual_v2
+    models:
+      - eleven_v3
+      - eleven_multilingual_v2
+      - eleven_turbo_v2_5
+      - eleven_flash_v2_5
+      - eleven_turbo_v2
+
+  google:
+    default_model: chirp3-hd
+    models:
+      - chirp3-hd
+      - gemini-2.5-flash-tts
+      - gemini-2.5-pro-tts
+      - gemini-3.1-flash-tts

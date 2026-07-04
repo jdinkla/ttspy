@@ -20,6 +20,8 @@ src/tts/
   client.py            # TTSClient - high-level orchestration, chunking, usage logging
   models.py            # VoiceInfo (Pydantic), TTSResult, ProviderCapabilities (dataclasses)
   text_utils.py        # Markdown stripping, speech normalization, text chunking
+  model_config.py      # Loads per-provider model lists/defaults from model_config.yaml (built-in fallback)
+  model_config.yaml    # Editable model catalog: providers.<name>.{models, default_model}
   providers/
     __init__.py        # Provider registry (get_provider, list_providers)
     base.py            # BaseTTSProvider ABC - interface + validation + API key + list_models default
@@ -44,8 +46,9 @@ just coverage    # uv run pytest --cov=src/tts --cov-report=term --cov-report=ht
 - **Lazy initialization**: Provider SDK clients are created on first use and cached.
 - **Text pipeline**: markdown stripping -> speech normalization -> chunking (greedy paragraph accumulation with sentence-level fallback).
 - **Usage logging**: Thread-safe JSONL logging in `TTSClient`.
-- **Audit subcommand**: `tts audit` compares each provider's declared `capabilities.models` against `BaseTTSProvider.list_models()` (live API). Override `list_models()` in a subclass when the provider has a model-listing endpoint; the default returns `None` (Google's case). Use `--strict` to fail CI on drift.
-- **Dependency hygiene**: `.github/dependabot.yml` opens weekly PRs grouped by minor+patch to keep SDKs current. Provider model lists live in `capabilities.models`; bump them in lockstep with SDK upgrades when a provider announces a new model.
+- **Model config**: A provider's `models`/`default_model` come from `model_config.yaml` (loaded by `model_config.py`), not hardcoded lists. Resolution: `$TTSPY_MODEL_CONFIG` (external file) > packaged `src/tts/model_config.yaml`. Each provider keeps a `_BUILTIN_MODELS` fallback used when the file/entry is missing, so the library still works without config. Update models by editing the YAML — no code change. The rest of `ProviderCapabilities` (audio formats, byte limits, feature flags) stays in provider code. Google's Gemini-vs-Chirp engine routing is name-based (`_is_gemini_model`, matches `gemini*`), so config-added Gemini models route correctly.
+- **Audit subcommand**: `tts audit` compares each provider's declared `capabilities.models` (now sourced from `model_config.yaml`) against `BaseTTSProvider.list_models()` (live API). Override `list_models()` in a subclass when the provider has a model-listing endpoint; the default returns `None` (Google's case). Use `--strict` to fail CI on drift, then reconcile by editing the YAML.
+- **Dependency hygiene**: `.github/dependabot.yml` opens weekly PRs grouped by minor+patch to keep SDKs current. When a provider announces a new model, bump it in `model_config.yaml` (and each provider's `_BUILTIN_MODELS` fallback) in lockstep with the SDK upgrade.
 
 ## Conventions
 

@@ -2,8 +2,15 @@
 
 from openai import OpenAI
 
+from ..model_config import ProviderModels, provider_models
 from ..models import ProviderCapabilities, TTSResult, VoiceInfo
 from .base import BaseTTSProvider
+
+# Built-in fallback used when model_config.yaml has no openai entry.
+_BUILTIN_MODELS = ProviderModels(
+    models=["gpt-4o-mini-tts", "tts-1-hd", "tts-1"],
+    default_model="gpt-4o-mini-tts",
+)
 
 # Voices documented by OpenAI's TTS API. Hardcoded because OpenAI exposes no
 # voice-list endpoint; mirrors the Literal in openai.types.audio.speech_create_params.
@@ -45,9 +52,10 @@ class OpenAIProvider(BaseTTSProvider):
 
     @property
     def capabilities(self) -> ProviderCapabilities:
+        cfg = provider_models(self.name, _BUILTIN_MODELS)
         return ProviderCapabilities(
-            models=["gpt-4o-mini-tts", "tts-1-hd", "tts-1"],
-            default_model="gpt-4o-mini-tts",
+            models=cfg.models,
+            default_model=cfg.default_model,
             audio_formats=["mp3", "opus", "aac", "flac", "wav", "pcm"],
             default_audio_format="mp3",
             max_text_bytes=4096,
