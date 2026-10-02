@@ -3,9 +3,11 @@ id: TASK-1
 title: >-
   Script → timed-track layer: synthesize an ordered script into one track with
   per-line timing
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-10-02 13:20'
+updated_date: '2026-10-02 13:22'
 labels: []
 dependencies: []
 references:
