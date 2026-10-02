@@ -15,8 +15,8 @@ Leading and trailing silence is trimmed from each segment (``SilenceTrim``),
 so a line's ``pause_after_s`` is the gap you actually hear.
 
 Timing and trimming need PCM, so the output format must produce WAV:
-OpenAI ``wav``, Google ``LINEAR16``, ElevenLabs ``wav_44100`` (or another
-``wav_*`` rate).
+OpenAI ``wav``, Google ``LINEAR16``, ElevenLabs ``wav_24000`` (``wav_44100``
+and up need ElevenLabs' Pro tier).
 """
 
 from __future__ import annotations
@@ -143,7 +143,7 @@ def synthesize_script(
             if not result.audio_data.startswith(b"RIFF"):
                 raise ValueError(
                     f"Line {i} ({line.label}): output format {output_format!r} did not produce WAV; "
-                    "use e.g. 'wav' (OpenAI), 'LINEAR16' (Google) or 'wav_44100' (ElevenLabs)"
+                    "use e.g. 'wav' (OpenAI), 'LINEAR16' (Google) or 'wav_24000' (ElevenLabs)"
                 )
             segment.write_bytes(result.audio_data)
 

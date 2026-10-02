@@ -148,7 +148,7 @@ for line in track.lines:
   a 40 ms margin; `trim=None` turns it off), so `pause_after_s` is the gap
   you actually hear.
 - The output format must produce WAV: `wav` (OpenAI), `LINEAR16` (Google),
-  `wav_44100` (ElevenLabs).
+  `wav_24000` (ElevenLabs; `wav_44100` and up need its Pro tier).
 
 ## Adding a provider
 
