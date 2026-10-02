@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-10-02 13:20'
-updated_date: '2026-10-02 13:24'
+updated_date: '2026-10-02 13:31'
 labels: []
 dependencies: []
 references:
@@ -32,11 +32,11 @@ Keeping two copies means fixes (trimming, caching) drift. Decided by Jörn 2026-
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A script of ordered lines (text, optional voice, prompt, pause after) synthesizes into one track plus per-line start/duration
-- [ ] #2 Each line is sent with its neighbours as prosody context where the provider supports it
-- [ ] #3 Segments are cached by a hash of what was sent (provider, model, voice, text, prompt); a changed line re-synthesizes, unchanged lines are reused without API calls
-- [ ] #4 Leading/trailing silence trimming is available and configurable, so the configured pause is the gap actually heard
-- [ ] #5 Segments with mismatched WAV formats fail with a clear error
+- [x] #1 A script of ordered lines (text, optional voice, prompt, pause after) synthesizes into one track plus per-line start/duration
+- [x] #2 Each line is sent with its neighbours as prosody context where the provider supports it
+- [x] #3 Segments are cached by a hash of what was sent (provider, model, voice, text, prompt); a changed line re-synthesizes, unchanged lines are reused without API calls
+- [x] #4 Leading/trailing silence trimming is available and configurable, so the configured pause is the gap actually heard
+- [x] #5 Segments with mismatched WAV formats fail with a clear error
 - [ ] #6 Unit tests with a fake provider, no API keys; a tagged release consumers can pin
 <!-- AC:END -->
 
@@ -50,3 +50,17 @@ Keeping two copies means fixes (trimming, caching) drift. Decided by Jörn 2026-
 5. Tests `tests/tts/test_script.py` with a fake client producing synthetic WAVs: timing/pauses, neighbour text, cache hit/miss/stale cleanup, trim on/off and threshold, format mismatch, non-WAV error. Equivalence check: run against movie2's cached segments and compare with its committed timeline.json.
 6. Docs (README, CLAUDE.md), version 0.2.0, tag v0.2.0 (push after Jörn's OK).
 <!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Implemented in 6610148: src/tts/script.py (synthesize_script, ScriptLine, SilenceTrim, LineTiming, TimedTrack), TTSClient.provider_name, ElevenLabs wav_* formats + MIME type, README/CLAUDE.md, version 0.2.0.
+
+Verification:
+- uv run pytest tests/: 227 passed. tests/tts/test_script.py (fake client, synthetic WAVs, no keys) covers timing/pauses/total, trimmed_start_s, neighbour context, per-line voice, prompt/model/format/language pass-through, cache hit/miss, stale + companion cleanup, force, movie2 segment-name compatibility, threshold/margin/off, all-silent, stereo frame alignment, non-16-bit, mismatched formats, non-WAV (not cached).
+- Real data: rebuilt movie2 how-to-make-videos from its cached segments with a client that aborts on any API call: 6/6 cached, start/duration identical to the committed timeline.json (0.000 s), narration.wav byte-identical.
+
+Not verified: a live ElevenLabs wav_* request (needs a paid call; account tier support unknown). Neighbour text gating per provider is TTSClient behaviour already covered by test_client.
+
+Decisions: WAV only (approved by Jörn); neighbour text sent but not hashed; output format and language enter the hash only when non-default, to keep movie2 cache-compatible; trimming a non-16-bit segment raises instead of silently skipping (narrate.py skipped).
+<!-- SECTION:NOTES:END -->
