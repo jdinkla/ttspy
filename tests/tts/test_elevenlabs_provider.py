@@ -25,6 +25,7 @@ class TestElevenLabsCapabilities:
     def test_formats(self, provider):
         caps = provider.capabilities
         assert "mp3_44100_128" in caps.audio_formats
+        assert "wav_44100" in caps.audio_formats
 
     def test_prosody_support(self, provider):
         assert provider.capabilities.supports_prosody_context is True
@@ -101,6 +102,16 @@ class TestElevenLabsGenerateAudio:
         result = provider.generate_audio(text="Hi", voice_id="v1")
 
         assert result.metadata["audio_format"] == "mp3_44100_128"
+
+    def test_wav_format_has_wav_mime_type(self, provider):
+        mock_client = MagicMock()
+        mock_client.text_to_speech.convert.return_value = iter([b"RIFF"])
+        provider._client = mock_client
+
+        result = provider.generate_audio(text="Hi", voice_id="v1", audio_format="wav_44100")
+
+        assert result.mime_type == "audio/wav"
+        assert mock_client.text_to_speech.convert.call_args.kwargs["output_format"] == "wav_44100"
 
 
 class TestElevenLabsListVoices:

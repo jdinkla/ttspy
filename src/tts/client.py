@@ -39,6 +39,10 @@ class TTSClient:
         self._provider: BaseTTSProvider | None = None
         self.usage_log = usage_log
 
+    @property
+    def provider_name(self) -> str:
+        return self._provider_name
+
     def _get_provider(self) -> BaseTTSProvider:
         if self._provider is None:
             self._provider = get_provider(self._provider_name, api_key=self._api_key)

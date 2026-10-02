@@ -20,6 +20,7 @@ src/tts/
   client.py            # TTSClient - high-level orchestration, chunking, usage logging
   models.py            # VoiceInfo (Pydantic), TTSResult, ProviderCapabilities (dataclasses)
   text_utils.py        # Markdown stripping, speech normalization, text chunking
+  script.py            # synthesize_script: ordered lines -> one WAV track + per-line timing (cached, trimmed)
   model_config.py      # Loads per-provider model lists/defaults from model_config.yaml (built-in fallback)
   model_config.yaml    # Editable model catalog: providers.<name>.{models, default_model}
   providers/
@@ -44,6 +45,7 @@ just coverage    # uv run pytest --cov=src/tts --cov-report=term --cov-report=ht
 - **Adapter pattern**: TTSClient adapts parameters based on each provider's `ProviderCapabilities` (e.g., only passes `prosody_context` to ElevenLabs; `voice_prompt` to Gemini and OpenAI — OpenAI's provider maps the prompt to its `instructions` parameter internally).
 - **Registry pattern**: Providers registered in `providers/__init__.py`. Add new providers there.
 - **Lazy initialization**: Provider SDK clients are created on first use and cached.
+- **Script layer** (`script.py`): `synthesize_script` turns ordered `ScriptLine`s into one WAV track plus per-line `start_s`/`duration_s`/`trimmed_start_s`. Consumers: movie2 `narrate.py` (videos) and Polyptych-media-creator `audio_synthesis.py` (episodes); keep it generic, consumer specifics (speech-to-text, transcript formats, voice slots) stay in those repos. Segment names `<nn>-<label>-<hash8>.wav` and the hash (`[provider, model, voice, text, prompt]`, plus format/language only when not default) are a compatibility contract with movie2's existing cache: changing them re-synthesizes, and re-synthesized audio differs, which shifts every video's timeline. WAV only (timing and trimming need PCM); trimming only 16-bit.
 - **Text pipeline**: markdown stripping -> speech normalization -> chunking (greedy paragraph accumulation with sentence-level fallback).
 - **Usage logging**: Thread-safe JSONL logging in `TTSClient`.
 - **Model config**: A provider's `models`/`default_model` come from `model_config.yaml` (loaded by `model_config.py`), not hardcoded lists. Resolution: `$TTSPY_MODEL_CONFIG` (external file) > packaged `src/tts/model_config.yaml`. Each provider keeps a `_BUILTIN_MODELS` fallback used when the file/entry is missing, so the library still works without config. Update models by editing the YAML — no code change. The rest of `ProviderCapabilities` (audio formats, byte limits, feature flags) stays in provider code. Google's Gemini-vs-Chirp engine routing is name-based (`_is_gemini_model`, matches `gemini*`), so config-added Gemini models route correctly.

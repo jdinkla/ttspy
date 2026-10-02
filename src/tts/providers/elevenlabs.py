@@ -39,7 +39,10 @@ class ElevenLabsProvider(BaseTTSProvider):
         return ProviderCapabilities(
             models=cfg.models,
             default_model=cfg.default_model,
-            audio_formats=["mp3_44100_128", "mp3_22050_32", "pcm_16000", "pcm_22050"],
+            audio_formats=[
+                "mp3_44100_128", "mp3_22050_32", "pcm_16000", "pcm_22050",
+                "wav_16000", "wav_22050", "wav_24000", "wav_44100", "wav_48000",
+            ],
             default_audio_format="mp3_44100_128",
             max_text_bytes=5000,
             supports_prosody_context=True,
@@ -87,7 +90,7 @@ class ElevenLabsProvider(BaseTTSProvider):
 
         return TTSResult(
             audio_data=audio_bytes,
-            mime_type="audio/mpeg",
+            mime_type=_mime_type(audio_format),
             provider=self.name,
             model=model,
             metadata={"audio_format": audio_format},
@@ -122,3 +125,8 @@ class ElevenLabsProvider(BaseTTSProvider):
                 )
             )
         return voices
+
+
+def _mime_type(audio_format: str) -> str:
+    """MIME type for an ElevenLabs output format such as ``mp3_44100_128`` or ``wav_44100``."""
+    return {"wav": "audio/wav", "pcm": "audio/pcm"}.get(audio_format.split("_")[0], "audio/mpeg")

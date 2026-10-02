@@ -113,6 +113,43 @@ client.generate_file(
 )
 ```
 
+### A script with timing
+
+When you need to know *when* each line is spoken (narration that drives a
+video, a two-host episode with a transcript), synthesize the script line by
+line into one WAV track:
+
+```python
+from pathlib import Path
+from tts import ScriptLine, TTSClient, synthesize_script
+
+client = TTSClient(provider="openai")
+track = synthesize_script(
+    client,
+    [
+        ScriptLine("Welcome back.", label="intro", pause_after_s=0.6),
+        ScriptLine("Today: parrots.", label="topic", prompt="dry, deadpan"),
+        ScriptLine("Pining for the fjords?", voice_id="nova", label="host2"),
+    ],
+    voice_id="onyx",
+    segments_dir=Path("out/segments"),
+    output_path=Path("out/episode.wav"),
+)
+for line in track.lines:
+    print(line.label, line.start_s, line.duration_s)
+```
+
+- Each line is its own request, so durations are measured, not estimated.
+  Neighbouring lines go along as prosody context (ElevenLabs).
+- Segments are cached by a hash of what decides the audio (provider, model,
+  voice, text, prompt): edit one line and only that line is synthesized
+  again; a fully cached run needs no API key.
+- Leading/trailing silence is trimmed (`SilenceTrim`, default -45.2 dBFS with
+  a 40 ms margin; `trim=None` turns it off), so `pause_after_s` is the gap
+  you actually hear.
+- The output format must produce WAV: `wav` (OpenAI), `LINEAR16` (Google),
+  `wav_44100` (ElevenLabs).
+
 ## Adding a provider
 
 1. Subclass `BaseTTSProvider` in `src/tts/providers/`
