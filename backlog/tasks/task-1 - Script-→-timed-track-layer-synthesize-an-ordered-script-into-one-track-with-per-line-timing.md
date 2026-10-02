@@ -7,7 +7,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-10-02 13:20'
-updated_date: '2026-10-02 13:50'
+updated_date: '2026-10-02 13:52'
 labels: []
 dependencies: []
 references:
@@ -65,6 +65,8 @@ Not verified: a live ElevenLabs wav_* request (needs a paid call; account tier s
 Decisions: WAV only (approved by Jörn); neighbour text sent but not hashed; output format and language enter the hash only when non-default, to keep movie2 cache-compatible; trimming a non-16-bit segment raises instead of silently skipping (narrate.py skipped).
 
 Released: signed tag v0.2.0 -> 6610148, pushed. Verified pinnable: fresh uv env installed ttspy @ git+ssh://git@github.com/jdinkla/ttspy.git@v0.2.0 (version 0.2.0) and imported synthesize_script.
+
+Live ElevenLabs check (2026-10-02, after release): wav_44100 -> 403 "only available on the Pro tier and above" on Jörn's account. wav_24000 works through synthesize_script: RIFF, mono 16-bit 24 kHz; trim 0.03 s/line; track length = total_s (5.49 s); second run fully cached. Docs/error message now recommend wav_24000 (commit after v0.2.0; no code change).
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary
