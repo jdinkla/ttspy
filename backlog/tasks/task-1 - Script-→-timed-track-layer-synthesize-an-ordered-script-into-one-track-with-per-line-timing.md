@@ -3,11 +3,11 @@ id: TASK-1
 title: >-
   Script → timed-track layer: synthesize an ordered script into one track with
   per-line timing
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-10-02 13:20'
-updated_date: '2026-10-02 13:31'
+updated_date: '2026-10-02 13:50'
 labels: []
 dependencies: []
 references:
@@ -37,7 +37,7 @@ Keeping two copies means fixes (trimming, caching) drift. Decided by Jörn 2026-
 - [x] #3 Segments are cached by a hash of what was sent (provider, model, voice, text, prompt); a changed line re-synthesizes, unchanged lines are reused without API calls
 - [x] #4 Leading/trailing silence trimming is available and configurable, so the configured pause is the gap actually heard
 - [x] #5 Segments with mismatched WAV formats fail with a clear error
-- [ ] #6 Unit tests with a fake provider, no API keys; a tagged release consumers can pin
+- [x] #6 Unit tests with a fake provider, no API keys; a tagged release consumers can pin
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -63,4 +63,16 @@ Verification:
 Not verified: a live ElevenLabs wav_* request (needs a paid call; account tier support unknown). Neighbour text gating per provider is TTSClient behaviour already covered by test_client.
 
 Decisions: WAV only (approved by Jörn); neighbour text sent but not hashed; output format and language enter the hash only when non-default, to keep movie2 cache-compatible; trimming a non-16-bit segment raises instead of silently skipping (narrate.py skipped).
+
+Released: signed tag v0.2.0 -> 6610148, pushed. Verified pinnable: fresh uv env installed ttspy @ git+ssh://git@github.com/jdinkla/ttspy.git@v0.2.0 (version 0.2.0) and imported synthesize_script.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Added `synthesize_script` (src/tts/script.py): ordered `ScriptLine`s -> one WAV track with per-line start/duration/trimmed_start, per-line synthesis with neighbour context, content-hash segment cache (movie2-compatible naming), configurable silence trim, format-mismatch and non-WAV errors. ElevenLabs gained wav_* formats so all providers can produce timed tracks. Released as v0.2.0.
+
+Verified: 227 tests pass without API keys; rebuilding movie2 how-to-make-videos from its cache made no API calls and reproduced timeline.json and narration.wav exactly; v0.2.0 installs from GitHub. Not verified: a live ElevenLabs wav_* request.
+
+Unblocks movie2 TASK-2 and Polyptych-media-creator TASK-120.
+<!-- SECTION:FINAL_SUMMARY:END -->
