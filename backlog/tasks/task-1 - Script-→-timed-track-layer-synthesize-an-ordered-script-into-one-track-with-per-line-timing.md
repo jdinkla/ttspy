@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@claude'
 created_date: '2026-10-02 13:20'
-updated_date: '2026-10-02 13:22'
+updated_date: '2026-10-02 13:24'
 labels: []
 dependencies: []
 references:
@@ -39,3 +39,14 @@ Keeping two copies means fixes (trimming, caching) drift. Decided by Jörn 2026-
 - [ ] #5 Segments with mismatched WAV formats fail with a clear error
 - [ ] #6 Unit tests with a fake provider, no API keys; a tagged release consumers can pin
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. New module `src/tts/script.py`: `ScriptLine(text, voice_id=None, prompt=None, pause_after_s=0, label=None)`, `SilenceTrim(threshold_dbfs=-45.2, margin_s=0.04)`, `LineTiming(index, label, start_s, duration_s, trimmed_start_s, segment)`, `TimedTrack(path, lines, total_s)`, and `synthesize_script(client, lines, *, voice_id, segments_dir, output_path, model_id=None, output_format="wav", language_code=None, trim=SilenceTrim(), force=False, log=None)`. Exported from `tts`.
+2. WAV only: timing and trimming need PCM. Works with OpenAI `wav`, Google `LINEAR16` (WAV container) and ElevenLabs `wav_*` (added to its audio_formats; the SDK supports them on the non-streaming `convert` endpoint ttspy uses). A non-RIFF segment fails with a clear error naming the format.
+3. Cache: segment name `<nn>-<label>-<hash8>.wav`, hash = sha256 of JSON [provider, model, voice, text, prompt], the same scheme as movie2 `narrate.py`, so movie2's existing cache stays valid. Neighbour text is sent but not hashed, so editing one line does not re-synthesize its neighbours. Stale files of the same `<nn>-<label>-` prefix are removed (including companions like `.words.json`).
+4. Trim, concat, pauses and the format-mismatch check are ported from narrate.py (bytes-read duration, not header frame count). `TTSClient.provider_name` property added for the hash.
+5. Tests `tests/tts/test_script.py` with a fake client producing synthetic WAVs: timing/pauses, neighbour text, cache hit/miss/stale cleanup, trim on/off and threshold, format mismatch, non-WAV error. Equivalence check: run against movie2's cached segments and compare with its committed timeline.json.
+6. Docs (README, CLAUDE.md), version 0.2.0, tag v0.2.0 (push after Jörn's OK).
+<!-- SECTION:PLAN:END -->
