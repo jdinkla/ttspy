@@ -37,6 +37,7 @@ tests/tts/             # Mirrors src structure, uses mocks (no real API calls)
 ```bash
 just build       # uv sync - install dependencies
 just test        # uv run pytest tests/
+just lint        # uv run ruff check src tests (config in pyproject.toml)
 just coverage    # uv run pytest --cov=src/tts --cov-report=term --cov-report=html tests/
 ```
 
@@ -50,7 +51,7 @@ just coverage    # uv run pytest --cov=src/tts --cov-report=term --cov-report=ht
 - **Usage logging**: Thread-safe JSONL logging in `TTSClient`.
 - **Model config**: A provider's `models`/`default_model` come from `model_config.yaml` (loaded by `model_config.py`), not hardcoded lists. Resolution: `$TTSPY_MODEL_CONFIG` (external file) > packaged `src/tts/model_config.yaml`. Each provider keeps a `_BUILTIN_MODELS` fallback used when the file/entry is missing, so the library still works without config. Update models by editing the YAML — no code change. The rest of `ProviderCapabilities` (audio formats, byte limits, feature flags) stays in provider code. Google's Gemini-vs-Chirp engine routing is name-based (`_is_gemini_model`, matches `gemini*`), so config-added Gemini models route correctly.
 - **Audit subcommand**: `tts audit` compares each provider's declared `capabilities.models` (now sourced from `model_config.yaml`) against `BaseTTSProvider.list_models()` (live API). Override `list_models()` in a subclass when the provider has a model-listing endpoint; the default returns `None` (Google's case). Use `--strict` to fail CI on drift, then reconcile by editing the YAML.
-- **Dependency hygiene**: `.github/dependabot.yml` opens weekly PRs grouped by minor+patch to keep SDKs current. When a provider announces a new model, bump it in `model_config.yaml` (and each provider's `_BUILTIN_MODELS` fallback) in lockstep with the SDK upgrade.
+- **Dependency hygiene**: `uv.lock` is committed. `.github/dependabot.yml` (uv ecosystem, `lockfile-only`) opens weekly lockfile PRs grouped by minor+patch; `pyproject.toml` floors stay wide for consumers. CI (`.github/workflows/ci.yml`) runs ruff + pytest on 3.11/3.13 with `uv sync --locked`. When a provider announces a new model, bump it in `model_config.yaml` (and each provider's `_BUILTIN_MODELS` fallback) in lockstep with the SDK upgrade.
 - **`/refresh-models` skill**: `.claude/skills/refresh-models/` — finds newly released provider models (combines `tts audit` live signal with official-docs research), evaluates each candidate's capabilities/API against the provider code, and proposes config/code edits (applied only on confirmation). Run it when the model lists look stale.
 
 ## Conventions
