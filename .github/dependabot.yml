@@ -1,9 +1,12 @@
 version: 2
 updates:
-  - package-ecosystem: "pip"
+  # uv ecosystem updates uv.lock (committed). lockfile-only keeps the library's
+  # pyproject floors wide for consumers instead of opening floor-bump PRs.
+  - package-ecosystem: "uv"
     directory: "/"
     schedule:
       interval: "weekly"
+    versioning-strategy: "lockfile-only"
     open-pull-requests-limit: 5
     groups:
       python-minor-patch:
