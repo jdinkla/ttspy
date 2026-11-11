@@ -1,9 +1,6 @@
 """Tests for tts.client — TTSClient with mocked provider."""
 
-from pathlib import Path
-from unittest.mock import MagicMock, patch
-
-import pytest
+from unittest.mock import MagicMock
 
 from tts.client import TTSClient
 from tts.models import ProviderCapabilities, TTSResult, VoiceInfo

@@ -3,15 +3,15 @@
 import json
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-
-_log_lock = threading.Lock()
 
 from .models import TTSResult
 from .providers import get_provider
 from .providers.base import BaseTTSProvider
 from .text_utils import normalize_for_speech, split_text_into_chunks, strip_markdown
+
+_log_lock = threading.Lock()
 
 
 class TTSClient:
@@ -116,7 +116,7 @@ class TTSClient:
             return
 
         entry: dict = {
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
             "provider": result.provider,
             "model": result.model,
             "method": "generate_audio",
@@ -127,9 +127,8 @@ class TTSClient:
         }
         entry.update(result.metadata)
         line = json.dumps(entry, default=str) + "\n"
-        with _log_lock:
-            with open(self.usage_log, "a", encoding="utf-8") as f:
-                f.write(line)
+        with _log_lock, open(self.usage_log, "a", encoding="utf-8") as f:
+            f.write(line)
 
     def generate_file(
         self,

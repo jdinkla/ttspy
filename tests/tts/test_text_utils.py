@@ -1,6 +1,5 @@
 """Tests for tts.text_utils — strip_markdown, normalize_for_speech, split_text_into_chunks."""
 
-import pytest
 
 from tts.text_utils import (
     _caps_line_to_speech,
@@ -9,7 +8,6 @@ from tts.text_utils import (
     split_text_into_chunks,
     strip_markdown,
 )
-
 
 # --- strip_markdown ---
 

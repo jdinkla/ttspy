@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import yaml
@@ -39,7 +39,7 @@ def _config_path() -> Path:
     return Path(override) if override else _PACKAGED_CONFIG
 
 
-@lru_cache(maxsize=None)
+@cache
 def _load_providers(path: str) -> dict:
     """Parse ``providers`` from the YAML at ``path`` (cached per path).
 

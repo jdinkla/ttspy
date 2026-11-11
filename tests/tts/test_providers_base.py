@@ -78,9 +78,8 @@ class TestGetApiKey:
 
     def test_raises_when_no_key(self):
         p = ConcreteProvider()
-        with patch.dict(os.environ, {}, clear=True):
-            with pytest.raises(ValueError, match="API key required"):
-                p._get_api_key(["NOPE"])
+        with patch.dict(os.environ, {}, clear=True), pytest.raises(ValueError, match="API key required"):
+            p._get_api_key(["NOPE"])
 
     def test_stored_key_takes_precedence_over_env(self):
         p = ConcreteProvider(api_key="stored")

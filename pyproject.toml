@@ -22,4 +22,19 @@ build-backend = "hatchling.build"
 packages = ["src/tts"]
 
 [dependency-groups]
-dev = ["pytest>=9.0", "pytest-cov>=7.0"]
+dev = [
+    "pytest>=9.0",
+    "pytest-cov>=7.0",
+    "ruff>=0.17.4",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["SIM108"]  # ternaries are not always clearer
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["tts.script.SilenceTrim"]  # frozen dataclass

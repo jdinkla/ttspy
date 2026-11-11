@@ -3,8 +3,6 @@
 import json
 from unittest.mock import MagicMock, patch
 
-import pytest
-
 from tts import cli
 from tts.models import ProviderCapabilities
 

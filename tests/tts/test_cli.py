@@ -1,10 +1,7 @@
 """Tests for tts.cli — command routing, exit codes."""
 
 import argparse
-from pathlib import Path
 from unittest.mock import MagicMock, patch
-
-import pytest
 
 from tts import cli as tts_cli
 from tts.cli import (
@@ -14,7 +11,6 @@ from tts.cli import (
     voices_command,
 )
 from tts.models import TTSResult, VoiceInfo
-
 
 # --- main() routing ---
 

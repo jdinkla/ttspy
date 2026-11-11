@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from tts.providers.google import GoogleTTSProvider, _VOICE_SHORT_NAMES
+from tts.providers.google import GoogleTTSProvider
 
 
 @pytest.fixture
@@ -171,15 +171,14 @@ class TestGoogleGetClient:
         env = {"GOOGLE_APPLICATION_CREDENTIALS": "/path/to/creds.json"}
         with patch.dict(os.environ, env, clear=True):
             mock_cls.return_value = MagicMock()
-            client = p._get_client()
+            p._get_client()
             # ADC path: called without client_options
             mock_cls.assert_called_once_with()
 
     def test_no_credentials_raises(self):
         p = GoogleTTSProvider()  # No api_key
-        with patch.dict(os.environ, {}, clear=True):
-            with pytest.raises(ValueError, match="requires authentication"):
-                p._get_client()
+        with patch.dict(os.environ, {}, clear=True), pytest.raises(ValueError, match="requires authentication"):
+            p._get_client()
 
 
 class TestGoogleListVoices:

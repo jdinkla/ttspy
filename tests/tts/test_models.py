@@ -1,6 +1,6 @@
 """Tests for tts.models — VoiceInfo, TTSResult, ProviderCapabilities."""
 
-from tts.models import ProviderCapabilities, TTSResult, VoiceInfo
+from tts.models import TTSResult, VoiceInfo
 
 
 class TestVoiceInfo:
