@@ -46,7 +46,7 @@ tts audit --strict   # exit 1 on drift (for CI)
 
 | Provider | Models | Notable features |
 |---|---|---|
-| **ElevenLabs** | eleven_v3, eleven_multilingual_v2, eleven_turbo_v2_5, eleven_flash_v2_5, eleven_turbo_v2 | Prosody context (previous/next chunk awareness) |
+| **ElevenLabs** | eleven_v4 (default), eleven_v3, eleven_multilingual_v2, eleven_flash_v2_5, eleven_flash_v2 | Prosody context (previous/next chunk awareness) |
 | **Google Cloud TTS** | chirp3-hd, gemini-2.5-flash-tts, gemini-2.5-pro-tts, gemini-3.1-flash-tts | Voice prompts for emotional/style control |
 | **OpenAI** | gpt-4o-mini-tts, tts-1-hd, tts-1 | Natural-language instructions for tone/style |
 

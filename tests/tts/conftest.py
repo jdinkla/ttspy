@@ -9,13 +9,13 @@ from tts.models import ProviderCapabilities, TTSResult, VoiceInfo
 def elevenlabs_capabilities() -> ProviderCapabilities:
     return ProviderCapabilities(
         models=[
+            "eleven_v4",
             "eleven_v3",
             "eleven_multilingual_v2",
-            "eleven_turbo_v2_5",
             "eleven_flash_v2_5",
-            "eleven_turbo_v2",
+            "eleven_flash_v2",
         ],
-        default_model="eleven_multilingual_v2",
+        default_model="eleven_v4",
         audio_formats=["mp3_44100_128", "mp3_22050_32", "pcm_16000", "pcm_22050"],
         default_audio_format="mp3_44100_128",
         max_text_bytes=5000,

@@ -9,14 +9,13 @@ from .base import BaseTTSProvider
 # Built-in fallback used when model_config.yaml has no elevenlabs entry.
 _BUILTIN_MODELS = ProviderModels(
     models=[
+        "eleven_v4",
         "eleven_v3",
         "eleven_multilingual_v2",
-        "eleven_turbo_v2_5",
         "eleven_flash_v2_5",
         "eleven_flash_v2",
-        "eleven_turbo_v2",
     ],
-    default_model="eleven_multilingual_v2",
+    default_model="eleven_v4",
 )
 
 

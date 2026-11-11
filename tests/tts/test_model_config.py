@@ -83,7 +83,7 @@ class TestPackagedDefaults:
 
     def test_elevenlabs(self):
         caps = ElevenLabsProvider(api_key="k").capabilities
-        assert caps.default_model == "eleven_multilingual_v2"
+        assert caps.default_model == "eleven_v4"
         assert "eleven_v3" in caps.models
 
     def test_google(self):

@@ -20,7 +20,8 @@ class TestElevenLabsCapabilities:
     def test_models(self, provider):
         caps = provider.capabilities
         assert "eleven_multilingual_v2" in caps.models
-        assert caps.default_model == "eleven_multilingual_v2"
+        assert caps.default_model == "eleven_v4"
+        assert "eleven_turbo_v2_5" not in caps.models
 
     def test_formats(self, provider):
         caps = provider.capabilities
@@ -54,16 +55,16 @@ class TestElevenLabsGenerateAudio:
 
         result = provider.generate_audio(text="Hi", voice_id="v1")
 
-        assert result.model == "eleven_multilingual_v2"
+        assert result.model == "eleven_v4"
 
     def test_custom_model(self, provider):
         mock_client = MagicMock()
         mock_client.text_to_speech.convert.return_value = iter([b"audio"])
         provider._client = mock_client
 
-        result = provider.generate_audio(text="Hi", voice_id="v1", model="eleven_turbo_v2_5")
+        result = provider.generate_audio(text="Hi", voice_id="v1", model="eleven_flash_v2_5")
 
-        assert result.model == "eleven_turbo_v2_5"
+        assert result.model == "eleven_flash_v2_5"
 
     def test_invalid_model_raises(self, provider):
         with pytest.raises(ValueError, match="Invalid model"):
