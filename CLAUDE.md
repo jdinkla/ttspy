@@ -54,6 +54,17 @@ just coverage    # uv run pytest --cov=src/tts --cov-report=term --cov-report=ht
 - **Dependency hygiene**: `uv.lock` is committed. `.github/dependabot.yml` (uv ecosystem, `lockfile-only`) opens weekly lockfile PRs grouped by minor+patch; `pyproject.toml` floors stay wide for consumers. CI (`.github/workflows/ci.yml`) runs ruff + pytest on 3.11/3.13 with `uv sync --locked`. Dependabot PRs auto-merge (squash) via the `automerge` job once all test legs pass — owner decision; don't ask before merging them. When a provider announces a new model, bump it in `model_config.yaml` (and each provider's `_BUILTIN_MODELS` fallback) in lockstep with the SDK upgrade.
 - **`/refresh-models` skill**: `.claude/skills/refresh-models/` — finds newly released provider models (combines `tts audit` live signal with official-docs research), evaluates each candidate's capabilities/API against the provider code, and proposes config/code edits (applied only on confirmation). Run it when the model lists look stale.
 
+## Researching provider models on the web
+
+Learnings from `/refresh-models` runs; the skill has the procedure, this is what the docs are actually like.
+
+- **A docs claim isn't settled until a live call confirms it.** Provider pages contradict each other (ElevenLabs' models page says `eleven_v4` is Text-to-Dialogue only, its `/v4` page and a live call show plain TTS works). To probe a model that isn't declared yet, `tts test` won't do: it validates against the config and can't send `previous_text`/`next_text`. Point `$TTSPY_MODEL_CONFIG` at a scratch YAML that declares the model and call `get_provider(...).generate_audio(...)` from a script.
+- **Check which API a deprecation page covers.** Google's Gemini API deprecations page (`ai.google.dev/gemini-api/docs/deprecations`, now redirects to `aistudio.google.com`) covers the Gemini API, not Cloud TTS, which we use. Cloud TTS release notes lag (newest entry was 2025-12-30 in Nov 2026); the `gemini-tts` docs page is more current. New Gemini TTS models may ship on the Agent Platform API only (3.8 did), so they need code, not YAML.
+- **OpenAI: the deprecations page is authoritative**; the changelog didn't mention the 2026 TTS deprecation. Use `developers.openai.com/api/docs/...`, never `platform.openai.com` (403).
+- **The live list overstates TTS-readiness.** ElevenLabs' `can_do_text_to_speech` is true for agent/WebSocket-oriented models (`eleven_v4_turbo`, `eleven_v3_conversational`), and OpenAI lists deprecated models until shutdown. `tts audit` drift means "look", not "add".
+- **Pages are long; fetchers read them partly.** ElevenLabs' models page (~60k chars) and changelog (~200k) get truncated or summarized, and summaries can be wrong. Ask the fetcher targeted questions with exact model ids, ask for verbatim quotes, and treat summary-only claims as unverified.
+- **Grep the consumers before retiring or re-defaulting.** `grep -rn "<id>" ../movie2 ../Polyptych-media-creator --include='*.py' --include='*.yaml'` shows which ids are pinned explicitly (`script.yaml` `model:`, `audio-presets.yaml`).
+
 ## Conventions
 
 - Models: Pydantic `BaseModel` for serializable data (`VoiceInfo`), `dataclass` for internal data (`TTSResult`, `ProviderCapabilities`).
