@@ -36,6 +36,16 @@ _VOICES = [
 _TTS_MODEL_PATTERN = "tts"
 
 
+def _supports_instructions(model: str) -> bool:
+    """Whether a model accepts the ``instructions`` steering parameter.
+
+    Name-based (``gpt-*``, e.g. gpt-4o-mini-tts and its dated snapshots) so
+    models added via model_config.yaml keep their prompt; the legacy
+    tts-1/tts-1-hd models ignore instructions.
+    """
+    return model.startswith("gpt-")
+
+
 class OpenAIProvider(BaseTTSProvider):
     """TTS provider using OpenAI's audio.speech API.
 
@@ -109,9 +119,9 @@ class OpenAIProvider(BaseTTSProvider):
             "input": text,
             "response_format": audio_format,
         }
-        # Instructions only steer gpt-4o-mini-tts; legacy tts-1/tts-1-hd ignore them.
-        if prompt and model == "gpt-4o-mini-tts":
-            kwargs["instructions"] = prompt
+        instructions = prompt if prompt and _supports_instructions(model) else None
+        if instructions:
+            kwargs["instructions"] = instructions
 
         client = self._get_client()
         response = client.audio.speech.create(**kwargs)
@@ -125,7 +135,7 @@ class OpenAIProvider(BaseTTSProvider):
             metadata={
                 "audio_format": audio_format,
                 "voice": voice_id,
-                "instructions": prompt if prompt and model == "gpt-4o-mini-tts" else None,
+                "instructions": instructions,
             },
         )
 

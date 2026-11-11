@@ -116,3 +116,29 @@ class TestConfigDrivenCapabilities:
 
         assert _is_gemini_model("gemini-9.9-flash-tts")
         assert not _is_gemini_model("chirp3-hd")
+
+    def test_config_added_openai_snapshot_keeps_instructions(self, tmp_path, monkeypatch):
+        """A configured gpt-* snapshot must still receive the prompt as
+        ``instructions`` (name-based, not an exact-match on gpt-4o-mini-tts)."""
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock
+
+        cfg = _write_config(
+            tmp_path,
+            """
+            providers:
+              openai:
+                models: [gpt-4o-mini-tts-2025-12-15, tts-1]
+            """,
+        )
+        monkeypatch.setenv(model_config.ENV_VAR, str(cfg))
+        provider = OpenAIProvider(api_key="k")
+        provider._client = MagicMock()
+        provider._client.audio.speech.create.return_value = SimpleNamespace(content=b"a")
+
+        result = provider.generate_audio(
+            text="Hi", voice_id="alloy", model="gpt-4o-mini-tts-2025-12-15", prompt="Calm",
+        )
+
+        assert provider._client.audio.speech.create.call_args[1]["instructions"] == "Calm"
+        assert result.metadata["instructions"] == "Calm"
