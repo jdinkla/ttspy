@@ -33,9 +33,8 @@ env/
 # Testing
 .pytest_cache/
 
-# Claude (skills are shared; local settings are not)
-.claude/*
-!.claude/skills/
+# Claude: .claude/ is shared; only personal local settings stay out
+.claude/settings.local.json
 
 # IDE
 .idea/
