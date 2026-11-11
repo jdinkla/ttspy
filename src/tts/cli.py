@@ -266,7 +266,7 @@ def main() -> int:
         "--prompt",
         type=str,
         default=None,
-        help="Emotional/style prompt (Gemini TTS only)",
+        help="Emotional/style prompt (Gemini and OpenAI gpt-* models)",
     )
     test_parser.add_argument(
         "--language",
@@ -303,7 +303,7 @@ def main() -> int:
         "--prompt",
         type=str,
         default=None,
-        help="Emotional/style prompt (Gemini TTS only)",
+        help="Emotional/style prompt (Gemini and OpenAI gpt-* models)",
     )
     gen_parser.add_argument(
         "--language",

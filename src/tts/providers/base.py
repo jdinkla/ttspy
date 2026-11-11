@@ -43,7 +43,7 @@ class BaseTTSProvider(ABC):
             voice_id: Voice identifier.
             model: Model to use (provider-specific). None = provider default.
             audio_format: Audio format (provider-specific). None = provider default.
-            prompt: Emotional/style prompt (Gemini TTS only).
+            prompt: Emotional/style prompt (Gemini and OpenAI gpt-* models).
             previous_text: Text before this chunk for prosody continuity.
             next_text: Text after this chunk for prosody continuity.
             language_code: BCP-47 language code. None = provider default.
