@@ -30,11 +30,11 @@ tts voices --search "aria"
 tts -p openai voices
 
 # Kick the tires
-tts test JjBhfJVAfOjsOoOdssMk
+tts test JBFqnCBsd6RMkjVDRZzb
 tts -p openai test alloy --text "Hello world"
 
 # The real deal — feed it a file, get audio back
-tts generate article.md output/ --voice JjBhfJVAfOjsOoOdssMk
+tts generate article.md output/ --voice JBFqnCBsd6RMkjVDRZzb
 
 # Check whether declared models still match what each provider's API exposes
 tts audit
@@ -99,7 +99,7 @@ voices = client.list_voices(search="british")
 # Generate audio
 result = client.generate_audio(
     text="The parrot is no more.",
-    voice_id="JjBhfJVAfOjsOoOdssMk",
+    voice_id="JBFqnCBsd6RMkjVDRZzb",
 )
 
 with open("parrot.mp3", "wb") as f:
@@ -109,7 +109,7 @@ with open("parrot.mp3", "wb") as f:
 client.generate_file(
     text_path="manuscript.md",
     output_path="manuscript.mp3",
-    voice_id="JjBhfJVAfOjsOoOdssMk",
+    voice_id="JBFqnCBsd6RMkjVDRZzb",
 )
 ```
 
@@ -176,4 +176,4 @@ Tests use mocks throughout — no API keys needed, no network calls made.
 
 ## License
 
-See repository for license details.
+[MIT](LICENSE)
