@@ -6,9 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-11T14:48:00Z'
-updated_date: '2026-12-24T11:04:10Z'
+updated_date: '2026-12-24T11:13:00Z'
 field_updated_at:
-  content: '2026-12-24T11:04:10.343Z'
+  content: '2026-12-24T11:13:00.838Z'
 labels: []
 dependencies: []
 references:
@@ -16,6 +16,9 @@ references:
   - https://ai.google.dev/gemini-api/docs/deprecations
 priority: medium
 ordinal: 6000
+workflow_history:
+  - at: '2026-12-24T11:13:00Z'
+    checked: {ac: [2, 3]}
 ---
 
 ## Description
@@ -27,12 +30,14 @@ Gemini 3.8 Flash TTS and Gemini 3.8 Flash-Lite TTS (`gemini-3.8-flash-tts`, `gem
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 After 2026-11-17, a live smoke call with `gemini-3.1-flash-tts-preview` via Cloud TTS is run; if it fails, the model is removed from model_config.yaml and `_BUILTIN_MODELS`
-- [ ] #2 Decision recorded on whether to add an Agent Platform engine path for the 3.8 models (or wait for Cloud TTS availability)
-- [ ] #3 If added: 3.8 models synthesize via the Google provider with voice names and prompt, and WAV output works for script.py
+- [x] #2 Decision recorded on whether to add an Agent Platform engine path for the 3.8 models (or wait for Cloud TTS availability)
+- [x] #3 If added: 3.8 models synthesize via the Google provider with voice names and prompt, and WAV output works for script.py
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-24: live calls through Cloud TTS were inconclusive. gemini-3.1-flash-tts-preview, gemini-2.5-flash-tts and gemini-2.5-pro-tts all return 403 (aiplatform.endpoints.predict denied) with the configured GOOGLE_API_KEY, so the failure says nothing about the preview model. chirp3-hd works with the same key. AC #1 needs credentials with that permission.
+
+2026-12-24: added gemini-3.8-flash-tts and gemini-3.8-flash-lite-tts through the Gemini API (not the Agent Platform): it accepts the plain GOOGLE_API_KEY. Live checks: style prompt, a two-chunk file and synthesize_script; transcripts complete. Cloud TTS still lists gemini-2.5-flash-tts (GA) without a shutdown date. The Gemini API lists gemini-3.1-flash-tts-preview for shutdown on 2027-01-30 at the earliest. AC #1 stays open: the Cloud TTS call is still blocked by the 403.
 <!-- SECTION:NOTES:END -->
