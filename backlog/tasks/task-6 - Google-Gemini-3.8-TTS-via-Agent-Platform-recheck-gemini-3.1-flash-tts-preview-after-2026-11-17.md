@@ -6,6 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-11T14:48:00Z'
+updated_date: '2026-12-24T11:04:10Z'
+field_updated_at:
+  content: '2026-12-24T11:04:10.343Z'
 labels: []
 dependencies: []
 references:
@@ -27,3 +30,9 @@ Gemini 3.8 Flash TTS and Gemini 3.8 Flash-Lite TTS (`gemini-3.8-flash-tts`, `gem
 - [ ] #2 Decision recorded on whether to add an Agent Platform engine path for the 3.8 models (or wait for Cloud TTS availability)
 - [ ] #3 If added: 3.8 models synthesize via the Google provider with voice names and prompt, and WAV output works for script.py
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-24: live calls through Cloud TTS were inconclusive. gemini-3.1-flash-tts-preview, gemini-2.5-flash-tts and gemini-2.5-pro-tts all return 403 (aiplatform.endpoints.predict denied) with the configured GOOGLE_API_KEY, so the failure says nothing about the preview model. chirp3-hd works with the same key. AC #1 needs credentials with that permission.
+<!-- SECTION:NOTES:END -->
