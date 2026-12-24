@@ -17,7 +17,7 @@ _log_lock = threading.Lock()
 class TTSClient:
     """High-level client for text-to-speech generation.
 
-    Delegates to provider-specific implementations (ElevenLabs, Google Cloud TTS, OpenAI).
+    Delegates to provider-specific implementations (ElevenLabs, Google Cloud TTS).
     """
 
     def __init__(
@@ -29,7 +29,7 @@ class TTSClient:
         """Initialize the TTS client.
 
         Args:
-            provider: Provider name (elevenlabs, google, openai).
+            provider: Provider name (elevenlabs, google).
             api_key: API key. Falls back to provider-specific env vars.
             usage_log: Path to a JSONL file for logging usage.
                        Pass None to disable logging.
@@ -77,7 +77,7 @@ class TTSClient:
             output_format: Audio output format. None = provider default.
             previous_text: Text before this chunk for prosody continuity.
             next_text: Text after this chunk for prosody continuity.
-            prompt: Emotional/style prompt (Gemini and OpenAI gpt-* models).
+            prompt: Emotional/style prompt (Gemini models).
             language_code: BCP-47 language code (Google only).
 
         Returns:
@@ -148,7 +148,7 @@ class TTSClient:
             voice_id: Voice ID to use.
             model_id: Model identifier. None = provider default.
             output_format: Audio output format. None = provider default.
-            prompt: Emotional/style prompt (Gemini and OpenAI gpt-* models).
+            prompt: Emotional/style prompt (Gemini models).
             language_code: BCP-47 language code (Google only).
 
         Returns:

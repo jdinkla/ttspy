@@ -45,20 +45,6 @@ def google_capabilities() -> ProviderCapabilities:
 
 
 @pytest.fixture
-def openai_capabilities() -> ProviderCapabilities:
-    return ProviderCapabilities(
-        models=["gpt-4o-mini-tts", "tts-1-hd", "tts-1"],
-        default_model="gpt-4o-mini-tts",
-        audio_formats=["mp3", "opus", "aac", "flac", "wav", "pcm"],
-        default_audio_format="mp3",
-        max_text_bytes=4096,
-        supports_prosody_context=False,
-        supports_voice_prompt=True,
-        supports_ssml=False,
-    )
-
-
-@pytest.fixture
 def sample_tts_result() -> TTSResult:
     return TTSResult(
         audio_data=b"\xff\xfb\x90\x00" * 100,

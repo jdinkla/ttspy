@@ -14,13 +14,6 @@
 # flags) track the SDK/API surface and stay in code.
 
 providers:
-  openai:
-    default_model: gpt-4o-mini-tts
-    models:
-      - gpt-4o-mini-tts
-      - tts-1-hd
-      - tts-1
-
   elevenlabs:
     default_model: eleven_v4
     models:

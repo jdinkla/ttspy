@@ -8,7 +8,6 @@ from tts import model_config
 from tts.model_config import ProviderModels, provider_models, reset_cache
 from tts.providers.elevenlabs import ElevenLabsProvider
 from tts.providers.google import GoogleTTSProvider
-from tts.providers.openai import OpenAIProvider
 
 _FALLBACK = ProviderModels(models=["built-in"], default_model="built-in")
 
@@ -33,14 +32,14 @@ class TestProviderModels:
             tmp_path,
             """
             providers:
-              openai:
+              elevenlabs:
                 default_model: new-default
                 models: [new-default, extra]
             """,
         )
         monkeypatch.setenv(model_config.ENV_VAR, str(cfg))
 
-        result = provider_models("openai", _FALLBACK)
+        result = provider_models("elevenlabs", _FALLBACK)
         assert result.models == ["new-default", "extra"]
         assert result.default_model == "new-default"
 
@@ -48,38 +47,33 @@ class TestProviderModels:
         cfg = _write_config(tmp_path, "providers:\n  google: {}\n")
         monkeypatch.setenv(model_config.ENV_VAR, str(cfg))
 
-        result = provider_models("openai", _FALLBACK)
+        result = provider_models("elevenlabs", _FALLBACK)
         assert result == _FALLBACK
 
     def test_partial_entry_fills_missing_key_from_fallback(self, tmp_path, monkeypatch):
         cfg = _write_config(
             tmp_path,
-            "providers:\n  openai:\n    models: [only-list]\n",
+            "providers:\n  elevenlabs:\n    models: [only-list]\n",
         )
         monkeypatch.setenv(model_config.ENV_VAR, str(cfg))
 
-        result = provider_models("openai", _FALLBACK)
+        result = provider_models("elevenlabs", _FALLBACK)
         assert result.models == ["only-list"]
         assert result.default_model == "built-in"  # from fallback
 
     def test_missing_file_falls_back(self, tmp_path, monkeypatch):
         monkeypatch.setenv(model_config.ENV_VAR, str(tmp_path / "nope.yaml"))
-        assert provider_models("openai", _FALLBACK) == _FALLBACK
+        assert provider_models("elevenlabs", _FALLBACK) == _FALLBACK
 
     def test_malformed_yaml_falls_back(self, tmp_path, monkeypatch):
         cfg = _write_config(tmp_path, "providers: [not, a, mapping\n")
         monkeypatch.setenv(model_config.ENV_VAR, str(cfg))
-        assert provider_models("openai", _FALLBACK) == _FALLBACK
+        assert provider_models("elevenlabs", _FALLBACK) == _FALLBACK
 
 
 class TestPackagedDefaults:
     """With no override, providers get their packaged model_config.yaml values,
     which match the historical hardcoded lists."""
-
-    def test_openai(self):
-        caps = OpenAIProvider(api_key="k").capabilities
-        assert caps.default_model == "gpt-4o-mini-tts"
-        assert caps.models == ["gpt-4o-mini-tts", "tts-1-hd", "tts-1"]
 
     def test_elevenlabs(self):
         caps = ElevenLabsProvider(api_key="k").capabilities
@@ -98,16 +92,16 @@ class TestConfigDrivenCapabilities:
             tmp_path,
             """
             providers:
-              openai:
-                default_model: gpt-5-tts
-                models: [gpt-5-tts, gpt-4o-mini-tts]
+              elevenlabs:
+                default_model: eleven_v9
+                models: [eleven_v9, eleven_v4]
             """,
         )
         monkeypatch.setenv(model_config.ENV_VAR, str(cfg))
 
-        caps = OpenAIProvider(api_key="k").capabilities
-        assert caps.default_model == "gpt-5-tts"
-        assert caps.models == ["gpt-5-tts", "gpt-4o-mini-tts"]
+        caps = ElevenLabsProvider(api_key="k").capabilities
+        assert caps.default_model == "eleven_v9"
+        assert caps.models == ["eleven_v9", "eleven_v4"]
 
     def test_config_added_gemini_model_routes_as_gemini(self, tmp_path, monkeypatch):
         """A newly configured gemini-* model must route through the Gemini
@@ -116,29 +110,3 @@ class TestConfigDrivenCapabilities:
 
         assert _is_gemini_model("gemini-9.9-flash-tts")
         assert not _is_gemini_model("chirp3-hd")
-
-    def test_config_added_openai_snapshot_keeps_instructions(self, tmp_path, monkeypatch):
-        """A configured gpt-* snapshot must still receive the prompt as
-        ``instructions`` (name-based, not an exact-match on gpt-4o-mini-tts)."""
-        from types import SimpleNamespace
-        from unittest.mock import MagicMock
-
-        cfg = _write_config(
-            tmp_path,
-            """
-            providers:
-              openai:
-                models: [gpt-4o-mini-tts-2025-12-15, tts-1]
-            """,
-        )
-        monkeypatch.setenv(model_config.ENV_VAR, str(cfg))
-        provider = OpenAIProvider(api_key="k")
-        provider._client = MagicMock()
-        provider._client.audio.speech.create.return_value = SimpleNamespace(content=b"a")
-
-        result = provider.generate_audio(
-            text="Hi", voice_id="alloy", model="gpt-4o-mini-tts-2025-12-15", prompt="Calm",
-        )
-
-        assert provider._client.audio.speech.create.call_args[1]["instructions"] == "Calm"
-        assert result.metadata["instructions"] == "Calm"

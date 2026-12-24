@@ -66,7 +66,7 @@ def provider_models(name: str, fallback: ProviderModels) -> ProviderModels:
     """Return the configured models/default for provider ``name``.
 
     Args:
-        name: Provider key (e.g. ``"openai"``, ``"elevenlabs"``, ``"google"``).
+        name: Provider key (e.g. ``"elevenlabs"``, ``"google"``).
         fallback: Built-in values used for any part the config omits.
 
     Returns:

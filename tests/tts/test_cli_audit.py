@@ -95,7 +95,7 @@ class TestAuditCommand:
         with patch("tts.cli.get_provider", return_value=prov):
             rc, out = self._run(
                 monkeypatch, capsys,
-                ["tts", "audit", "--provider", "openai"],
+                ["tts", "audit", "--provider", "elevenlabs"],
             )
         assert rc == 0
         assert "Declared models" in out
@@ -106,7 +106,7 @@ class TestAuditCommand:
         with patch("tts.cli.get_provider", return_value=prov):
             rc, _ = self._run(
                 monkeypatch, capsys,
-                ["tts", "audit", "--provider", "openai", "--strict"],
+                ["tts", "audit", "--provider", "elevenlabs", "--strict"],
             )
         assert rc == 1
 
@@ -115,7 +115,7 @@ class TestAuditCommand:
         with patch("tts.cli.get_provider", return_value=prov):
             rc, _ = self._run(
                 monkeypatch, capsys,
-                ["tts", "audit", "--provider", "openai", "--strict"],
+                ["tts", "audit", "--provider", "elevenlabs", "--strict"],
             )
         assert rc == 0
 
@@ -129,7 +129,7 @@ class TestAuditCommand:
         assert rc == 0
         report = json.loads(out)
         names = [e["provider"] for e in report]
-        assert set(names) == {"elevenlabs", "google", "openai"}
+        assert set(names) == {"elevenlabs", "google"}
 
 
 class TestPrintAuditTable:

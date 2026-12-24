@@ -1,10 +1,10 @@
 ---
 name: refresh-models
-description: Find newly released (or retired) TTS models for ttspy's providers (OpenAI, ElevenLabs, Google), compare with model_config.yaml, check what each swap breaks in the provider code, and propose edits. Combines `tts audit` live signal with official-docs research. Proposes only; applies after the user confirms. Use when model lists look stale, a provider announces a model, or `tts audit` reports drift.
+description: Find newly released (or retired) TTS models for ttspy's providers (ElevenLabs, Google), compare with model_config.yaml, check what each swap breaks in the provider code, and propose edits. Combines `tts audit` live signal with official-docs research. Proposes only; applies after the user confirms. Use when model lists look stale, a provider announces a model, or `tts audit` reports drift.
 user-invocable: true
 args:
   - name: provider
-    description: "Provider to check: openai, elevenlabs, google, or 'all'. Optional — defaults to 'all'."
+    description: "Provider to check: elevenlabs, google, or 'all'. Optional — defaults to 'all'."
 ---
 
 # Refresh TTS models
@@ -22,20 +22,13 @@ An unknown value: list the valid options and stop.
 
 | Argument | Config entry | Live signal (`tts audit`) | Docs |
 |---|---|---|---|
-| `openai` | `providers.openai` | yes (`/v1/models`, filtered on `tts`) | `developers.openai.com` (text-to-speech guide, models, changelog) |
 | `elevenlabs` | `providers.elevenlabs` | yes | `elevenlabs.io/docs` (models page, changelog) |
 | `google` | `providers.google` | **no**, docs only | `cloud.google.com/text-to-speech/docs` (Chirp 3 HD, Gemini-TTS, release notes) |
 | `all` | all of the above | | run each in sequence |
 
-**Hosts known to fail when fetched — use the alternative, don't retry:**
-
-| Don't fetch | Use instead | Why |
-|---|---|---|
-| `platform.openai.com/docs/...` | `developers.openai.com/api/docs/...` | returns 403 to fetchers |
-
 If any fetch returns 4xx, do not retry that URL; switch to an alternative or
-to search-result snippets. When you find another failing host, add it to
-this table.
+to search-result snippets. When you find a host that always fails, note it
+here.
 
 ## Steps
 
@@ -46,11 +39,9 @@ this table.
 
 2. **Collect live signal.** Run `uv run tts audit --format json`, adding
    `--provider <name>` when a single provider is in scope.
-   - Needs `OPENAI_API_KEY`, `ELEVENLABS_API_KEY` and Google credentials
+   - Needs `ELEVENLABS_API_KEY` and Google credentials
      (`.envrc` via direnv). Only list endpoints are called.
    - `added` means live but not declared; `removed` means declared but not live.
-   - OpenAI lists dated snapshots (`gpt-4o-mini-tts-YYYY-MM-DD`). A snapshot
-     is not automatically worth declaring.
    - A provider error (bad key, network) is missing signal, not "no drift".
      Say so in the summary.
 
@@ -79,8 +70,6 @@ this table.
      - **Google** `_is_gemini_model` (`gemini*`): short voice names,
        `model_name` and prompt. Anything else takes the Chirp path with
        prefixed voice names, so a new non-Gemini, non-Chirp family needs code.
-     - **OpenAI** `_supports_instructions` (`gpt-*`): gets the prompt as
-       `instructions`. `tts-1*` ignore it.
      - **ElevenLabs**: one `max_text_bytes=5000` for all models. A model
        with a lower limit (e.g. v3) needs code.
    - Read each candidate's migration or "what's new" notes for request
@@ -130,8 +119,8 @@ this table.
 3. **Live smoke call per changed model.** Unit tests mock the SDKs and
    can't catch rejected parameters:
    `uv run tts -p <provider> test <voice> -m <model> -o <scratch-dir>/<model>.<ext>`
-   (OpenAI voice `alloy`, also once with `--prompt`; Google: a Chirp or
-   Gemini voice name plus `--language`; ElevenLabs: a voice id from
+   (Google: a Chirp or Gemini voice name plus `--language`, for Gemini
+   also once with `--prompt`; ElevenLabs: a voice id from
    `uv run tts -p elevenlabs voices`). Confirm the file plays.
 4. Re-run `uv run tts audit` and confirm the accepted drift is gone and any
    remaining drift is explained.

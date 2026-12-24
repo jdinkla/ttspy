@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-**ttspy** is a multi-provider text-to-speech Python library with CLI. It supports ElevenLabs, Google Cloud TTS (Chirp 3 HD + Gemini), and OpenAI (gpt-4o-mini-tts + legacy tts-1) through a unified interface.
+**ttspy** is a multi-provider text-to-speech Python library with CLI. It supports ElevenLabs and Google Cloud TTS (Chirp 3 HD + Gemini) through a unified interface.
 
 ## Tech Stack
 
@@ -28,7 +28,6 @@ src/tts/
     base.py            # BaseTTSProvider ABC - interface + validation + API key + list_models default
     google.py          # Google Cloud TTS (Chirp3-HD + Gemini 2.5/3.1 models)
     elevenlabs.py      # ElevenLabs provider (v3, multilingual_v2, turbo_v2_5, flash_v2_5, turbo_v2)
-    openai.py          # OpenAI provider (gpt-4o-mini-tts, tts-1-hd, tts-1)
 tests/tts/             # Mirrors src structure, uses mocks (no real API calls)
 ```
 
@@ -43,7 +42,8 @@ just coverage    # uv run pytest --cov=src/tts --cov-report=term --cov-report=ht
 
 ## Architecture Notes
 
-- **Adapter pattern**: TTSClient adapts parameters based on each provider's `ProviderCapabilities` (e.g., only passes `prosody_context` to ElevenLabs; `voice_prompt` to Gemini and OpenAI — OpenAI's provider maps the prompt to its `instructions` parameter internally).
+- **Adapter pattern**: TTSClient adapts parameters based on each provider's `ProviderCapabilities` (e.g., only passes `prosody_context` to ElevenLabs; `voice_prompt` to Gemini).
+- **No OpenAI provider**: removed in December 2026. OpenAI shuts down every `/v1/audio/speech` model on 2027-01-06; the successor is Realtime-only (WebSocket). Owner decision not to build that path (TASK-5).
 - **Registry pattern**: Providers registered in `providers/__init__.py`. Add new providers there.
 - **Lazy initialization**: Provider SDK clients are created on first use and cached.
 - **Script layer** (`script.py`): `synthesize_script` turns ordered `ScriptLine`s into one WAV track plus per-line `start_s`/`duration_s`/`trimmed_start_s`. Consumers: movie2 `narrate.py` (videos) and Polyptych-media-creator `audio_synthesis.py` (episodes); keep it generic, consumer specifics (speech-to-text, transcript formats, voice slots) stay in those repos. Segment names `<nn>-<label>-<hash8>.wav` and the hash (`[provider, model, voice, text, prompt]`, plus format/language only when not default) are a compatibility contract with movie2's existing cache: changing them re-synthesizes, and re-synthesized audio differs, which shifts every video's timeline. WAV only (timing and trimming need PCM); trimming only 16-bit.
@@ -60,8 +60,7 @@ Learnings from `/refresh-models` runs; the skill has the procedure, this is what
 
 - **A docs claim isn't settled until a live call confirms it.** Provider pages contradict each other (ElevenLabs' models page says `eleven_v4` is Text-to-Dialogue only, its `/v4` page and a live call show plain TTS works). To probe a model that isn't declared yet, `tts test` won't do: it validates against the config and can't send `previous_text`/`next_text`. Point `$TTSPY_MODEL_CONFIG` at a scratch YAML that declares the model and call `get_provider(...).generate_audio(...)` from a script.
 - **Check which API a deprecation page covers.** Google's Gemini API deprecations page (`ai.google.dev/gemini-api/docs/deprecations`, now redirects to `aistudio.google.com`) covers the Gemini API, not Cloud TTS, which we use. Cloud TTS release notes lag (newest entry was 2025-12-30 in Nov 2026); the `gemini-tts` docs page is more current. New Gemini TTS models may ship on the Agent Platform API only (3.8 did), so they need code, not YAML.
-- **OpenAI: the deprecations page is authoritative**; the changelog didn't mention the 2026 TTS deprecation. Use `developers.openai.com/api/docs/...`, never `platform.openai.com` (403).
-- **The live list overstates TTS-readiness.** ElevenLabs' `can_do_text_to_speech` is true for agent/WebSocket-oriented models (`eleven_v4_turbo`, `eleven_v3_conversational`), and OpenAI lists deprecated models until shutdown. `tts audit` drift means "look", not "add".
+- **The live list overstates TTS-readiness.** ElevenLabs' `can_do_text_to_speech` is true for agent/WebSocket-oriented models (`eleven_v4_turbo`, `eleven_v3_conversational`). `tts audit` drift means "look", not "add".
 - **Pages are long; fetchers read them partly.** ElevenLabs' models page (~60k chars) and changelog (~200k) get truncated or summarized, and summaries can be wrong. Ask the fetcher targeted questions with exact model ids, ask for verbatim quotes, and treat summary-only claims as unverified.
 - **Grep the consumers before retiring or re-defaulting.** `grep -rn "<id>" ../movie2 ../Polyptych-media-creator --include='*.py' --include='*.yaml'` shows which ids are pinned explicitly (`script.yaml` `model:`, `audio-presets.yaml`).
 
