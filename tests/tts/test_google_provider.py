@@ -1,12 +1,14 @@
 """Tests for tts.providers.google — GoogleTTSProvider with mocked SDK."""
 
+import base64
 import os
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+import httpx
 import pytest
 
-from tts.providers.google import GoogleTTSProvider
+from tts.providers.google import GoogleTTSProvider, _uses_gemini_api
 
 
 @pytest.fixture
@@ -255,3 +257,72 @@ class TestGoogleListVoices:
         provider._client = mock_client
 
         assert provider.list_voices() == []
+
+
+class TestGeminiApi:
+    """Gemini 3.8+ goes through the Gemini API instead of Cloud TTS."""
+
+    MODEL = "gemini-3.8-flash-tts"
+
+    def _response(self, finish_reason="STOP", status=200):
+        data = base64.b64encode(b"RIFF-audio").decode()
+        body = {"candidates": [{
+            "finishReason": finish_reason,
+            "content": {"parts": [{"inlineData": {"mimeType": "audio/wav", "data": data}}]},
+        }]}
+        return httpx.Response(status, json=body)
+
+    @pytest.mark.parametrize("model,expected", [
+        ("gemini-3.8-flash-tts", True),
+        ("gemini-9.9-flash-tts", True),
+        ("gemini-2.5-flash-tts", False),
+        ("gemini-3.1-flash-tts-preview", False),
+        ("chirp3-hd", False),
+    ])
+    def test_routing(self, model, expected):
+        assert _uses_gemini_api(model) is expected
+
+    @patch("tts.providers.google.httpx.post")
+    def test_style_is_not_part_of_the_spoken_text(self, post, provider):
+        post.return_value = self._response()
+        result = provider.generate_audio(
+            text="Hallo", voice_id="Kore", model=self.MODEL, prompt="dry", language_code="de-DE",
+        )
+        assert result.audio_data == b"RIFF-audio"
+        assert result.mime_type == "audio/wav"
+        body = post.call_args[1]["json"]
+        assert body["contents"][0]["parts"] == [{"text": "Hallo", "speechMetadata": {"style": "dry"}}]
+        assert body["generationConfig"]["speechConfig"]["languageCode"] == "de-DE"
+        assert provider._client is None  # Cloud TTS not involved
+
+    @patch("tts.providers.google.httpx.post")
+    def test_no_style_or_language_sent_by_default(self, post, provider):
+        post.return_value = self._response()
+        provider.generate_audio(text="Hi", voice_id="Kore", model=self.MODEL)
+        body = post.call_args[1]["json"]
+        assert body["contents"][0]["parts"] == [{"text": "Hi"}]
+        assert "languageCode" not in body["generationConfig"]["speechConfig"]
+
+    @patch("tts.providers.google.httpx.post")
+    def test_mp3_is_rejected_before_the_call(self, post, provider):
+        with pytest.raises(ValueError, match="LINEAR16"):
+            provider.generate_audio(text="Hi", voice_id="Kore", model=self.MODEL, audio_format="MP3")
+        post.assert_not_called()
+
+    @patch("tts.providers.google.httpx.post")
+    def test_cut_off_audio_raises(self, post, provider):
+        post.return_value = self._response(finish_reason="MAX_TOKENS")
+        with pytest.raises(RuntimeError, match="MAX_TOKENS"):
+            provider.generate_audio(text="Hi", voice_id="Kore", model=self.MODEL)
+
+    @patch("tts.providers.google.httpx.post")
+    def test_http_error_raises_without_the_key(self, post, provider):
+        post.return_value = self._response(status=400)
+        with pytest.raises(RuntimeError, match="400") as exc:
+            provider.generate_audio(text="Hi", voice_id="Kore", model=self.MODEL)
+        assert "test-google-key" not in str(exc.value)
+
+    def test_needs_an_api_key(self):
+        env = {"GOOGLE_APPLICATION_CREDENTIALS": "/path/to/creds.json"}
+        with patch.dict(os.environ, env, clear=True), pytest.raises(ValueError, match="GOOGLE_API_KEY"):
+            GoogleTTSProvider().generate_audio(text="Hi", voice_id="Kore", model=self.MODEL)

@@ -1,8 +1,10 @@
 """Provider-agnostic TTS client."""
 
+import io
 import json
 import threading
 import time
+import wave
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -12,6 +14,30 @@ from .providers.base import BaseTTSProvider
 from .text_utils import normalize_for_speech, split_text_into_chunks, strip_markdown
 
 _log_lock = threading.Lock()
+
+
+def audio_path_for(path: Path, audio: bytes) -> Path:
+    """Return ``path``, with ``.mp3`` replaced by ``.wav`` when the audio is WAV."""
+    if audio.startswith(b"RIFF") and path.suffix.lower() == ".mp3":
+        return path.with_suffix(".wav")
+    return path
+
+
+def join_audio(parts: list[bytes]) -> bytes:
+    """Join chunks into one file. WAV chunks each have a header, so they are
+    merged; other formats are simply appended."""
+    if len(parts) < 2 or not all(p.startswith(b"RIFF") for p in parts):
+        return b"".join(parts)
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as out:
+        for i, part in enumerate(parts):
+            with wave.open(io.BytesIO(part), "rb") as chunk:
+                if i == 0:
+                    out.setnchannels(chunk.getnchannels())
+                    out.setsampwidth(chunk.getsampwidth())
+                    out.setframerate(chunk.getframerate())
+                out.writeframes(chunk.readframes(chunk.getnframes()))
+    return buffer.getvalue()
 
 
 class TTSClient:
@@ -144,7 +170,8 @@ class TTSClient:
 
         Args:
             text_path: Path to the input text file (.md or .txt).
-            output_path: Path for the output audio file.
+            output_path: Path for the output audio file. If the model returns
+                WAV, a ``.mp3`` suffix becomes ``.wav``.
             voice_id: Voice ID to use.
             model_id: Model identifier. None = provider default.
             output_format: Audio output format. None = provider default.
@@ -188,10 +215,10 @@ class TTSClient:
             audio_parts.append(result.audio_data)
 
         # Concatenate audio chunks
+        audio = join_audio(audio_parts)
+        output_path = audio_path_for(output_path, audio)
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(output_path, "wb") as f:
-            for part in audio_parts:
-                f.write(part)
+        output_path.write_bytes(audio)
 
         print(f"Audio saved to: {output_path}")
         return output_path

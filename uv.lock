@@ -1130,6 +1130,7 @@ source = { editable = "." }
 dependencies = [
     { name = "elevenlabs" },
     { name = "google-cloud-texttospeech" },
+    { name = "httpx" },
     { name = "pydantic" },
     { name = "pyyaml" },
 ]
@@ -1145,6 +1146,7 @@ dev = [
 requires-dist = [
     { name = "elevenlabs", specifier = ">=2.36,<3.0" },
     { name = "google-cloud-texttospeech", specifier = ">=2.34,<3.0" },
+    { name = "httpx", specifier = ">=0.27,<1.0" },
     { name = "pydantic", specifier = ">=2.13,<3.0" },
     { name = "pyyaml", specifier = ">=6.0,<7.0" },
 ]

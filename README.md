@@ -14,7 +14,7 @@ Set at least one provider key:
 
 ```bash
 export ELEVENLABS_API_KEY="..."
-export GOOGLE_APPLICATION_CREDENTIALS="/path/to/credentials.json"
+export GOOGLE_API_KEY="..."   # or GOOGLE_APPLICATION_CREDENTIALS (Cloud TTS models only)
 ```
 
 Then:
@@ -45,7 +45,8 @@ tts audit --strict   # exit 1 on drift (for CI)
 | Provider | Models | Notable features |
 |---|---|---|
 | **ElevenLabs** | eleven_v4 (default), eleven_v3, eleven_multilingual_v2, eleven_flash_v2_5, eleven_flash_v2 | Prosody context (previous/next chunk awareness) |
-| **Google Cloud TTS** | chirp3-hd, gemini-2.5-flash-tts, gemini-2.5-pro-tts, gemini-3.1-flash-tts | Voice prompts for emotional/style control |
+| **Google**, Gemini API | gemini-3.8-flash-tts, gemini-3.8-flash-lite-tts | Style prompts; WAV output only; needs just `GOOGLE_API_KEY` |
+| **Google**, Cloud TTS | chirp3-hd (default), gemini-2.5-flash-tts, gemini-2.5-pro-tts, gemini-2.5-flash-lite-preview-tts, gemini-3.1-flash-tts-preview | Style prompts for the Gemini models, which need the `aiplatform.endpoints.predict` permission |
 
 The client adapts automatically — prosody context only goes to ElevenLabs, voice prompts to Gemini. You don't manage the differences, the adapter does.
 
@@ -57,7 +58,7 @@ TTS providers ship new models faster than this library gets released, so the mod
 providers:
   google:
     default_model: chirp3-hd
-    models: [chirp3-hd, gemini-2.5-flash-tts, gemini-2.5-pro-tts]
+    models: [chirp3-hd, gemini-3.8-flash-tts]
   # elevenlabs …
 ```
 

@@ -5,7 +5,7 @@ import json
 import sys
 from pathlib import Path
 
-from .client import TTSClient
+from .client import TTSClient, audio_path_for
 from .providers import get_provider, list_providers
 
 DEFAULT_USAGE_LOG = Path("usage.jsonl")
@@ -76,9 +76,9 @@ def test_command(args: argparse.Namespace) -> int:
             language_code=getattr(args, "language", None),
         )
 
+        output_path = audio_path_for(output_path, result.audio_data)
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(output_path, "wb") as f:
-            f.write(result.audio_data)
+        output_path.write_bytes(result.audio_data)
 
         print(f"Test audio saved to: {output_path}")
         return 0
@@ -254,7 +254,7 @@ def main() -> int:
         "--output", "-o",
         type=str,
         default="test.mp3",
-        help="Output file path (default: test.mp3)",
+        help="Output file path (default: test.mp3; .wav for models that return WAV)",
     )
     test_parser.add_argument(
         "--model", "-m",
@@ -297,7 +297,7 @@ def main() -> int:
         "--filename",
         type=str,
         default="audio.mp3",
-        help="Output filename (default: audio.mp3)",
+        help="Output filename (default: audio.mp3; .wav for models that return WAV)",
     )
     gen_parser.add_argument(
         "--prompt",

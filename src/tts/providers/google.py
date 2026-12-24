@@ -1,5 +1,10 @@
-"""Google Cloud TTS provider (Chirp 3 HD + Gemini TTS)."""
+"""Google TTS provider: Chirp 3 HD and Gemini 2.5/3.1 via Cloud Text-to-Speech,
+Gemini 3.8 and later via the Gemini API (Cloud Text-to-Speech does not offer them)."""
 
+import base64
+import os
+
+import httpx
 from google.api_core.client_options import ClientOptions
 from google.cloud import texttospeech_v1 as tts
 
@@ -18,10 +23,26 @@ def _is_gemini_model(model: str) -> bool:
     return model.startswith("gemini")
 
 
+# Gemini models served by the Cloud Text-to-Speech API. Later ones ship on the
+# Gemini API only.
+_CLOUD_TTS_GEMINI_PREFIXES = ("gemini-2.5-", "gemini-3.1-")
+
+# speechMetadata (the style field) exists in v1beta only.
+_GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+_GEMINI_API_TIMEOUT_S = 600.0
+
+
+def _uses_gemini_api(model: str) -> bool:
+    """Whether a model is called through the Gemini API instead of Cloud TTS."""
+    return _is_gemini_model(model) and not model.startswith(_CLOUD_TTS_GEMINI_PREFIXES)
+
+
 # Built-in fallback used when model_config.yaml has no google entry.
 _BUILTIN_MODELS = ProviderModels(
     models=[
         _CHIRP3_HD_MODEL,
+        "gemini-3.8-flash-tts",
+        "gemini-3.8-flash-lite-tts",
         "gemini-2.5-flash-tts",
         "gemini-2.5-pro-tts",
         "gemini-2.5-flash-lite-preview-tts",
@@ -41,13 +62,20 @@ _VOICE_SHORT_NAMES = [
 
 
 class GoogleTTSProvider(BaseTTSProvider):
-    """TTS provider using Google Cloud Text-to-Speech API.
+    """TTS provider for Google's speech models.
 
-    Supports four models:
+    Through the Gemini API (API key only, WAV output only):
+    - gemini-3.8-flash-tts: Current Gemini TTS; the prompt is sent as a style
+    - gemini-3.8-flash-lite-tts: Cheaper variant
+
+    Through the Cloud Text-to-Speech API:
     - chirp3-hd: High-quality neural voice (1M chars/month free tier)
     - gemini-2.5-flash-tts: Fast Gemini TTS with emotional prompt support
     - gemini-2.5-pro-tts: Highest quality Gemini TTS with emotional prompt support
-    - gemini-3.1-flash-tts: Newest Gemini TTS with audio tags and SynthID watermark
+    - gemini-2.5-flash-lite-preview-tts, gemini-3.1-flash-tts-preview: previews
+
+    The Gemini models on Cloud TTS need the ``aiplatform.endpoints.predict``
+    permission on the project; without it they fail with a 403.
     """
 
     ENV_KEYS = ["GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS"]
@@ -77,8 +105,6 @@ class GoogleTTSProvider(BaseTTSProvider):
     def _get_client(self) -> tts.TextToSpeechClient:
         if self._client is not None:
             return self._client
-
-        import os
 
         # Try API key first (reuses existing GOOGLE_API_KEY from Gemini image gen)
         api_key = self._api_key or os.environ.get("GOOGLE_API_KEY")
@@ -150,10 +176,15 @@ class GoogleTTSProvider(BaseTTSProvider):
     ) -> TTSResult:
         caps = self.capabilities
         model = model or caps.default_model
-        audio_format = audio_format or caps.default_audio_format
-        language_code = language_code or "en-US"
+        via_gemini_api = _uses_gemini_api(model)
+        audio_format = audio_format or ("LINEAR16" if via_gemini_api else caps.default_audio_format)
 
         self.validate_params(model=model, audio_format=audio_format)
+
+        if via_gemini_api:
+            return self._generate_via_gemini_api(text, voice_id, model, audio_format, prompt, language_code)
+
+        language_code = language_code or "en-US"
 
         # Build synthesis input — prompt only supported by Gemini models
         input_kwargs: dict = {"text": text}
@@ -193,6 +224,64 @@ class GoogleTTSProvider(BaseTTSProvider):
             metadata={
                 "audio_format": audio_format,
                 "voice_name": voice_name,
+                "language_code": language_code,
+                "prompt": prompt,
+            },
+        )
+
+    def _generate_via_gemini_api(
+        self,
+        text: str,
+        voice_id: str,
+        model: str,
+        audio_format: str,
+        prompt: str | None,
+        language_code: str | None,
+    ) -> TTSResult:
+        """Synthesize with ``generateContent``. Without a language code the model
+        detects the language from the text."""
+        if audio_format != "LINEAR16":
+            raise ValueError(f"Model '{model}' only supports the audio format LINEAR16 (WAV), not '{audio_format}'.")
+        api_key = self._api_key or os.environ.get("GOOGLE_API_KEY")
+        if not api_key:
+            raise ValueError(f"Model '{model}' uses the Gemini API, which needs an API key. Set GOOGLE_API_KEY.")
+
+        # The text is read out verbatim, so the style must not go in there.
+        part: dict = {"text": text}
+        if prompt:
+            part["speechMetadata"] = {"style": prompt}
+        speech_config: dict = {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice_id}}}
+        if language_code:
+            speech_config["languageCode"] = language_code
+
+        response = httpx.post(
+            _GEMINI_API_URL.format(model=model),
+            headers={"x-goog-api-key": api_key},
+            json={
+                "contents": [{"role": "user", "parts": [part]}],
+                "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": speech_config},
+            },
+            timeout=_GEMINI_API_TIMEOUT_S,
+        )
+        if response.is_error:
+            raise RuntimeError(f"Gemini API error {response.status_code} for {model}: {response.text[:500]}")
+
+        candidate = (response.json().get("candidates") or [{}])[0]
+        parts = candidate.get("content", {}).get("parts", [])
+        audio = b"".join(base64.b64decode(p["inlineData"]["data"]) for p in parts if "inlineData" in p)
+        finish_reason = candidate.get("finishReason")
+        # Anything but STOP means missing or cut-off speech.
+        if not audio or finish_reason != "STOP":
+            raise RuntimeError(f"{model} returned no complete audio (finish reason: {finish_reason})")
+
+        return TTSResult(
+            audio_data=audio,
+            mime_type=self._mime_type(audio_format),
+            provider=self.name,
+            model=model,
+            metadata={
+                "audio_format": audio_format,
+                "voice_name": voice_id,
                 "language_code": language_code,
                 "prompt": prompt,
             },

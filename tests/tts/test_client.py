@@ -1,8 +1,10 @@
 """Tests for tts.client — TTSClient with mocked provider."""
 
+import io
+import wave
 from unittest.mock import MagicMock
 
-from tts.client import TTSClient
+from tts.client import TTSClient, join_audio
 from tts.models import ProviderCapabilities, TTSResult, VoiceInfo
 
 
@@ -226,3 +228,33 @@ class TestTTSClientGenerateFile:
         call_kwargs = mock_provider.generate_audio.call_args[1]
         assert "**" not in call_kwargs["text"]
         assert "#" not in call_kwargs["text"]
+
+
+def _wav(frames: bytes) -> bytes:
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(24000)
+        w.writeframes(frames)
+    return buffer.getvalue()
+
+
+class TestWavOutput:
+    def test_chunks_are_merged_into_one_wav(self):
+        with wave.open(io.BytesIO(join_audio([_wav(b"\x01\x00" * 10), _wav(b"\x02\x00" * 5)]))) as w:
+            assert w.getframerate() == 24000
+            assert w.readframes(w.getnframes()) == b"\x01\x00" * 10 + b"\x02\x00" * 5
+
+    def test_wav_is_not_saved_as_mp3(self, tmp_path):
+        client = TTSClient()
+        client._provider = _make_provider()
+        client._provider.generate_audio.return_value = TTSResult(
+            audio_data=_wav(b"\x01\x00"), mime_type="audio/wav", provider="mock", model="m",
+        )
+        text_file = tmp_path / "input.txt"
+        text_file.write_text("Hello world.")
+        result = client.generate_file(text_file, tmp_path / "audio.mp3", voice_id="v1")
+        assert result == tmp_path / "audio.wav"
+        assert result.exists()
+        assert not (tmp_path / "audio.mp3").exists()
