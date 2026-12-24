@@ -1,9 +1,12 @@
 ---
 id: TASK-5
-title: 'OpenAI: support gpt-realtime-2.1-mini before the 2027-01-06 TTS shutdown'
+title: 'OpenAI: remove the TTS provider before the 2027-01-06 shutdown'
 status: To Do
 assignee: []
 created_date: '2026-11-11T14:48:00Z'
+updated_date: '2026-12-24T11:04:23Z'
+field_updated_at:
+  content: '2026-12-24T11:04:23.081Z'
 due_date: '2026-12-15'
 labels: []
 dependencies: []
@@ -22,9 +25,13 @@ OpenAI deprecated every model on /v1/audio/speech (`gpt-4o-mini-tts` and its sna
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 OpenAI provider can synthesize speech with `gpt-realtime-2.1-mini`, including voice prompt mapped to its instruction mechanism
-- [ ] #2 WAV output works so `synthesize_script` timing and trimming still function
-- [ ] #3 model_config.yaml and `_BUILTIN_MODELS` list the new model; deprecated models are kept until shutdown, then removed
-- [ ] #4 A live smoke call with the new model succeeds and the file plays
-- [ ] #5 movie2 and Polyptych-media-creator owners have a migration note (what to change, the re-synthesis effect)
+- [ ] #1 The OpenAI provider, its model config and the openai dependency are removed
+- [ ] #2 Unit tests and lint pass without the openai package installed
+- [ ] #3 Docs and the refresh-models skill no longer list OpenAI as a provider
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Owner decision 2026-12-24: do not build the Realtime path; drop the OpenAI provider instead. The original scope in the description (support gpt-realtime-2.1-mini, migration notes for consumers) no longer applies, and the acceptance criteria were replaced.
+<!-- SECTION:NOTES:END -->
