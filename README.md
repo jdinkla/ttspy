@@ -48,7 +48,7 @@ tts audit --strict   # exit 1 on drift (for CI)
 |---|---|---|
 | **ElevenLabs** | eleven_v4 (default), eleven_v3, eleven_multilingual_v2, eleven_flash_v2_5, eleven_flash_v2 | Prosody context (previous/next chunk awareness); speaking speed |
 | **Google**, Gemini API | gemini-3.8-flash-tts, gemini-3.8-flash-lite-tts | Style prompts; WAV output only; needs just `GOOGLE_API_KEY` |
-| **Google**, Cloud TTS | chirp3-hd (default), gemini-2.5-flash-tts, gemini-2.5-pro-tts, gemini-2.5-flash-lite-preview-tts, gemini-3.1-flash-tts-preview | Style prompts for the Gemini models, which need the `aiplatform.endpoints.predict` permission |
+| **Google**, Cloud TTS | chirp3-hd (default), gemini-2.5-flash-tts, gemini-2.5-pro-tts, gemini-2.5-flash-lite-preview-tts | Style prompts for the Gemini models, which need the `aiplatform.endpoints.predict` permission |
 
 The client adapts automatically — prosody context only goes to ElevenLabs, voice prompts to Gemini. You don't manage the differences, the adapter does.
 

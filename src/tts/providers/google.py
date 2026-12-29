@@ -46,7 +46,6 @@ _BUILTIN_MODELS = ProviderModels(
         "gemini-2.5-flash-tts",
         "gemini-2.5-pro-tts",
         "gemini-2.5-flash-lite-preview-tts",
-        "gemini-3.1-flash-tts-preview",
     ],
     default_model=_CHIRP3_HD_MODEL,
 )
@@ -72,7 +71,7 @@ class GoogleTTSProvider(BaseTTSProvider):
     - chirp3-hd: High-quality neural voice (1M chars/month free tier)
     - gemini-2.5-flash-tts: Fast Gemini TTS with emotional prompt support
     - gemini-2.5-pro-tts: Highest quality Gemini TTS with emotional prompt support
-    - gemini-2.5-flash-lite-preview-tts, gemini-3.1-flash-tts-preview: previews
+    - gemini-2.5-flash-lite-preview-tts: preview
 
     The Gemini models on Cloud TTS need the ``aiplatform.endpoints.predict``
     permission on the project; without it they fail with a 403.
