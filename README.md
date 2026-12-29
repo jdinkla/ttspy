@@ -171,7 +171,8 @@ for line in track.lines:
   Neighbouring lines go along as prosody context (ElevenLabs).
 - Segments are cached by a hash of what decides the audio (provider, model,
   voice, text, prompt, and `speed` if set): edit one line and only that line is synthesized
-  again; a fully cached run needs no API key.
+  again; a fully cached run needs no API key. The old take is removed only when
+  the new one has arrived, so a failed request loses nothing.
 - Leading/trailing silence is trimmed (`SilenceTrim`, default -45.2 dBFS with
   a 40 ms margin; `trim=None` turns it off), so `pause_after_s` is the gap
   you actually hear.

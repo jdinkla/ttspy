@@ -168,6 +168,32 @@ class TestCache:
         second = run(FakeClient(), [ScriptLine("One, edited.", label="intro")], tmp_path)
         assert sorted(p.name for p in (tmp_path / "segments").iterdir()) == [second.lines[0].segment.name]
 
+    @pytest.mark.parametrize("force", [False, True], ids=["edited", "force"])
+    @pytest.mark.parametrize("answer", [ConnectionError("offline"), b"\xff\xfb\x90\x00" * 100, b"RIFF broken"],
+                             ids=["request-fails", "not-wav", "broken-wav"])
+    def test_failed_synthesis_keeps_the_old_segment(self, tmp_path, answer, force):
+        """A take is paid for and can't be repeated: it goes only when its successor is there."""
+        segment = run(FakeClient(), [ScriptLine("One.")], tmp_path).lines[0].segment
+        segment.with_suffix(".words.json").write_text("[]")
+        before = {p.name: p.read_bytes() for p in segment.parent.iterdir()}
+
+        def fail(_text):
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        with pytest.raises((ConnectionError, ValueError, wave.Error, EOFError)):
+            run(FakeClient(fail), [ScriptLine("One." if force else "One, edited.")], tmp_path, force=force)
+        assert {p.name: p.read_bytes() for p in segment.parent.iterdir()} == before
+
+    def test_force_replaces_the_take_and_removes_its_companions(self, tmp_path):
+        old = run(FakeClient(), [ScriptLine("One.")], tmp_path).lines[0].segment
+        old.with_suffix(".words.json").write_text("[]")
+        louder = make_wav(amplitude=9000)
+        new = run(FakeClient(lambda _: louder), [ScriptLine("One.")], tmp_path, force=True).lines[0].segment
+        assert new == old and new.read_bytes() == louder
+        assert list(new.parent.iterdir()) == [new]
+
     def test_force_resynthesizes_everything(self, tmp_path):
         lines = [ScriptLine("One."), ScriptLine("Two.")]
         run(FakeClient(), lines, tmp_path)

@@ -8,7 +8,8 @@ Segments are cached in ``segments_dir`` as ``<nn>-<label>-<hash>.wav``. The
 hash covers what decides the audio (provider, model, voice, text, prompt, and
 the output format, language and speed when they are not the defaults), so
 editing one line re-synthesizes only that line, and a fully cached run makes no API
-calls. Neighbour text is sent but not hashed: editing a line does not
+calls. An older take of a line is removed only when the new one has arrived.
+Neighbour text is sent but not hashed: editing a line does not
 re-synthesize the lines around it.
 
 Leading and trailing silence is trimmed from each segment (``SilenceTrim``),
@@ -130,8 +131,6 @@ def synthesize_script(
 
         cached = segment.exists() and not force
         if not cached:
-            for stale in segments_dir.glob(glob.escape(prefix) + "*"):
-                stale.unlink()  # older versions of this line, and files derived from them
             result = client.generate_audio(
                 text=line.text,
                 voice_id=voice,
@@ -148,7 +147,7 @@ def synthesize_script(
                     f"Line {i} ({line.label}): output format {output_format!r} did not produce WAV; "
                     "use e.g. 'LINEAR16' (Google) or 'wav_24000' (ElevenLabs)"
                 )
-            segment.write_bytes(result.audio_data)
+            _store_segment(segment, prefix, result.audio_data)
 
         seg_params, data = _read_wav(segment)
         if params is None:
@@ -180,6 +179,23 @@ def synthesize_script(
         out.setframerate(params.framerate)
         out.writeframes(b"".join(audio))
     return TimedTrack(output_path, timings, cursor)
+
+
+def _store_segment(segment: Path, prefix: str, audio: bytes) -> None:
+    """Store a new take, then remove the line's older ones and the files derived from them.
+
+    In that order: a take is paid for and can't be repeated, so a failed request, an
+    unreadable answer or a full disk must leave the old one in place.
+    """
+    part = segment.with_name(f".{segment.name}.part")
+    try:
+        part.write_bytes(audio)
+        _read_wav(part)  # raises if the answer is not a readable WAV
+        for stale in segment.parent.glob(glob.escape(prefix) + "*"):
+            stale.unlink()
+        part.replace(segment)
+    finally:
+        part.unlink(missing_ok=True)
 
 
 def _segment_key(
