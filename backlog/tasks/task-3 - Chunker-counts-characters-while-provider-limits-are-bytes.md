@@ -1,9 +1,15 @@
 ---
 id: TASK-3
 title: Chunker counts characters while provider limits are bytes
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-11-11T14:05:00Z'
+updated_date: '2026-12-29T10:07:59Z'
+field_updated_at:
+  status: '2026-12-29T10:07:59.347Z'
+  assignee: '2026-12-29T10:07:59.347Z'
+  content: '2026-12-29T10:07:59.347Z'
 labels: []
 dependencies: []
 references:
@@ -13,6 +19,10 @@ references:
 priority: medium
 type: bug
 ordinal: 3000
+workflow_history:
+  - at: '2026-12-29T10:07:59Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -28,3 +38,12 @@ generate_file passes capabilities.max_text_bytes to split_text_into_chunks(max_c
 - [ ] #3 Sentence-level fallback still applies when a single paragraph exceeds the limit
 - [ ] #4 Tests cover multi-byte text near the limit for a byte-limited provider
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. ProviderCapabilities: replace max_text_bytes with max_text_length plus text_length_unit ("bytes" or "characters"). Google 4000 bytes, ElevenLabs 5000 characters.
+2. split_text_into_chunks(text, max_length, unit) measures in that unit.
+3. A sentence over the limit is split at whitespace, then between characters, so no chunk exceeds the limit. CJK sentence ends count as sentence ends.
+4. Tests with umlauts, CJK and emoji near the limit.
+<!-- SECTION:PLAN:END -->
