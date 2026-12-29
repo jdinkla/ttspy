@@ -1,9 +1,15 @@
 ---
 id: TASK-2
 title: generate_file produces broken audio for multi-chunk WAV output
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-11-11T14:05:00Z'
+updated_date: '2026-12-29T10:07:57Z'
+field_updated_at:
+  status: '2026-12-29T10:07:57.335Z'
+  assignee: '2026-12-29T10:07:57.335Z'
+  content: '2026-12-29T10:07:57.335Z'
 labels: []
 dependencies: []
 references:
@@ -12,6 +18,10 @@ references:
 priority: high
 type: bug
 ordinal: 2000
+workflow_history:
+  - at: '2026-12-29T10:07:57Z'
+    from: To Do
+    status: In Progress
 ---
 
 ## Description
@@ -28,3 +38,11 @@ TTSClient.generate_file concatenates the raw bytes of every chunk. That is fine 
 - [ ] #4 Behaviour for formats that cannot be safely concatenated is explicit (stitched, or a clear error) and documented
 - [ ] #5 Tests cover multi-chunk WAV for at least one provider format, plus the single-chunk case
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. Merging WAV chunks exists since 0.3.0 (join_audio); prove it through generate_file with a test.
+2. generate_file: with more than one chunk, accept only formats that can be joined (MP3, WAV/LINEAR16, raw PCM). Others (OGG_OPUS, MULAW, ALAW) raise a ValueError before the first API call.
+3. Tests for multi-chunk WAV and MP3, single chunk, and the error. Document in README.
+<!-- SECTION:PLAN:END -->
