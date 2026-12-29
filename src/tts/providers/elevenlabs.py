@@ -47,6 +47,7 @@ class ElevenLabsProvider(BaseTTSProvider):
             supports_prosody_context=True,
             supports_voice_prompt=False,
             supports_ssml=False,
+            supports_speed=True,
         )
 
     def _get_client(self) -> ElevenLabs:
@@ -65,6 +66,7 @@ class ElevenLabsProvider(BaseTTSProvider):
         previous_text: str | None = None,
         next_text: str | None = None,
         language_code: str | None = None,
+        speed: float | None = None,
     ) -> TTSResult:
         caps = self.capabilities
         model = model or caps.default_model
@@ -84,6 +86,10 @@ class ElevenLabsProvider(BaseTTSProvider):
             kwargs["next_text"] = next_text
 
         client = self._get_client()
+        if speed is not None:
+            # voice_settings replaces the voice's own settings, so send those along
+            own = client.voices.settings.get(voice_id)
+            kwargs["voice_settings"] = own.model_copy(update={"speed": speed})
         audio_iterator = client.text_to_speech.convert(**kwargs)
         audio_bytes = b"".join(audio_iterator)
 

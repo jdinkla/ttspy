@@ -93,6 +93,7 @@ class TTSClient:
         next_text: str | None = None,
         prompt: str | None = None,
         language_code: str | None = None,
+        speed: float | None = None,
     ) -> TTSResult:
         """Generate speech audio from text.
 
@@ -105,9 +106,13 @@ class TTSClient:
             next_text: Text after this chunk for prosody continuity.
             prompt: Emotional/style prompt (Gemini models).
             language_code: BCP-47 language code (Google only).
+            speed: Speaking rate, 1.0 = normal (ElevenLabs only: 0.7 to 1.2). None = the voice's own.
 
         Returns:
             TTSResult with audio data and metadata.
+
+        Raises:
+            ValueError: If ``speed`` is set and the provider has no such setting.
         """
         provider = self._get_provider()
         caps = provider.capabilities
@@ -128,6 +133,11 @@ class TTSClient:
 
         if language_code:
             kwargs["language_code"] = language_code
+
+        if speed is not None:
+            if not caps.supports_speed:
+                raise ValueError(f"{self._provider_name} has no speed setting")
+            kwargs["speed"] = speed
 
         t0 = time.monotonic()
         result = provider.generate_audio(**kwargs)

@@ -39,3 +39,4 @@ class ProviderCapabilities:
     supports_prosody_context: bool
     supports_voice_prompt: bool
     supports_ssml: bool
+    supports_speed: bool = False  # speaking rate as a number, 1.0 = normal

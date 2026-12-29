@@ -188,6 +188,14 @@ class TestCache:
         c = run(FakeClient(), [ScriptLine("One.")], tmp_path / "c", language_code="de-DE").lines[0].segment.name
         assert len({a, b, c}) == 3
 
+    def test_speed_is_sent_and_changes_the_key(self, tmp_path):
+        client = FakeClient()
+        plain = run(client, [ScriptLine("a")], tmp_path).lines[0].segment.name
+        slow = run(client, [ScriptLine("a")], tmp_path, speed=0.8).lines[0].segment.name
+        assert "speed" not in client.calls[0]
+        assert client.calls[1]["speed"] == 0.8
+        assert plain != slow
+
     def test_label_is_made_safe_for_file_names(self, tmp_path):
         track = run(FakeClient(), [ScriptLine("One.", label="Host A/[1]")], tmp_path)
         assert track.lines[0].segment.name.startswith("00-Host-A-1-")

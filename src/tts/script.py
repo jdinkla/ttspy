@@ -6,8 +6,8 @@ providers that support it, e.g. ElevenLabs).
 
 Segments are cached in ``segments_dir`` as ``<nn>-<label>-<hash>.wav``. The
 hash covers what decides the audio (provider, model, voice, text, prompt, and
-the output format and language when they are not the defaults), so editing
-one line re-synthesizes only that line, and a fully cached run makes no API
+the output format, language and speed when they are not the defaults), so
+editing one line re-synthesizes only that line, and a fully cached run makes no API
 calls. Neighbour text is sent but not hashed: editing a line does not
 re-synthesize the lines around it.
 
@@ -88,6 +88,7 @@ def synthesize_script(
     model_id: str | None = None,
     output_format: str = "wav",
     language_code: str | None = None,
+    speed: float | None = None,
     trim: SilenceTrim | None = SilenceTrim(),
     force: bool = False,
     on_line: Callable[[ScriptLine, LineTiming], None] | None = None,
@@ -103,6 +104,7 @@ def synthesize_script(
         model_id: Model identifier. None = provider default.
         output_format: A provider format that produces WAV.
         language_code: BCP-47 language code (Google only).
+        speed: Speaking rate, 1.0 = normal (ElevenLabs only). None = the voice's own.
         trim: Silence trimming; None keeps segments as synthesized.
         force: Re-synthesize every line, ignoring the cache.
         on_line: Called after each line, e.g. for progress output.
@@ -122,7 +124,7 @@ def synthesize_script(
     cursor = 0.0
     for i, line in enumerate(lines):
         voice = line.voice_id or voice_id
-        key = _segment_key(client.provider_name, model_id, voice, line, output_format, language_code)
+        key = _segment_key(client.provider_name, model_id, voice, line, output_format, language_code, speed)
         prefix = f"{i:0{width}d}-{_safe_label(line.label)}-"
         segment = segments_dir / f"{prefix}{key}.wav"
 
@@ -139,6 +141,7 @@ def synthesize_script(
                 next_text=lines[i + 1].text if i + 1 < len(lines) else None,
                 prompt=line.prompt,
                 language_code=language_code,
+                **({} if speed is None else {"speed": speed}),
             )
             if not result.audio_data.startswith(b"RIFF"):
                 raise ValueError(
@@ -186,10 +189,12 @@ def _segment_key(
     line: ScriptLine,
     output_format: str,
     language_code: str | None,
+    speed: float | None = None,
 ) -> str:
     sent: list = [provider, model_id, voice_id, line.text, line.prompt]
     # Defaults stay out of the hash, so caches made before these options existed stay valid.
-    extras = {k: v for k, v in (("format", output_format), ("language", language_code)) if v not in (None, "wav")}
+    options = {"format": output_format, "language": language_code, "speed": speed}
+    extras = {k: v for k, v in options.items() if v not in (None, "wav")}
     if extras:
         sent.append(extras)
     return hashlib.sha256(json.dumps(sent).encode()).hexdigest()[:8]

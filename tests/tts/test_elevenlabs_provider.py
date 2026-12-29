@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
+from elevenlabs import VoiceSettings
 
 from tts.providers.elevenlabs import ElevenLabsProvider
 
@@ -94,6 +95,27 @@ class TestElevenLabsGenerateAudio:
         call_kwargs = mock_client.text_to_speech.convert.call_args[1]
         assert "previous_text" not in call_kwargs
         assert "next_text" not in call_kwargs
+
+    def test_speed_keeps_the_voices_own_settings(self, provider):
+        mock_client = MagicMock()
+        mock_client.text_to_speech.convert.return_value = iter([b"audio"])
+        mock_client.voices.settings.get.return_value = VoiceSettings(stability=0.4, style=0.05, speed=0.97)
+        provider._client = mock_client
+
+        provider.generate_audio(text="Hi", voice_id="v1", speed=0.8)
+
+        sent = mock_client.text_to_speech.convert.call_args[1]["voice_settings"]
+        assert (sent.stability, sent.style, sent.speed) == (0.4, 0.05, 0.8)
+
+    def test_no_voice_settings_without_speed(self, provider):
+        mock_client = MagicMock()
+        mock_client.text_to_speech.convert.return_value = iter([b"audio"])
+        provider._client = mock_client
+
+        provider.generate_audio(text="Hi", voice_id="v1")
+
+        assert "voice_settings" not in mock_client.text_to_speech.convert.call_args[1]
+        mock_client.voices.settings.get.assert_not_called()
 
     def test_metadata_includes_format(self, provider):
         mock_client = MagicMock()

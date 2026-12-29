@@ -4,6 +4,8 @@ import io
 import wave
 from unittest.mock import MagicMock
 
+import pytest
+
 from tts.client import TTSClient, join_audio
 from tts.models import ProviderCapabilities, TTSResult, VoiceInfo
 
@@ -94,6 +96,23 @@ class TestTTSClientGenerateAudio:
         call_kwargs = mock_provider.generate_audio.call_args[1]
         assert call_kwargs["previous_text"] == "Before"
         assert call_kwargs["next_text"] == "After"
+
+    def test_speed_passed_when_supported(self):
+        client = TTSClient()
+        client._provider = mock_provider = _make_provider()
+        mock_provider.capabilities.supports_speed = True
+
+        client.generate_audio(text="Slow", voice_id="v1", speed=0.8)
+
+        assert mock_provider.generate_audio.call_args[1]["speed"] == 0.8
+
+    def test_speed_raises_when_unsupported(self):
+        client = TTSClient(provider="google")
+        client._provider = mock_provider = _make_provider()
+
+        with pytest.raises(ValueError, match="no speed setting"):
+            client.generate_audio(text="Slow", voice_id="v1", speed=0.8)
+        mock_provider.generate_audio.assert_not_called()
 
     def test_prosody_context_omitted_when_unsupported(self):
         client = TTSClient()
