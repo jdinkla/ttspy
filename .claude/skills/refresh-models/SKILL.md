@@ -99,7 +99,7 @@ here.
 
    Then call out, separately:
    - **Default-model changes are consumer-visible.** `script.py` hashes the
-     *passed* `model_id`. Consumers using the default (movie2,
+     *passed* `model_id`. Consumers using the default (on-cue,
      Polyptych-media-creator) keep their cached segments and synthesize
      only new or edited lines with the new model, which gives mixed-model
      tracks. Still recommend the change if it's warranted, with this

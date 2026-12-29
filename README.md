@@ -44,7 +44,7 @@ tts audit --strict   # exit 1 on drift (for CI)
 
 | Provider | Models | Notable features |
 |---|---|---|
-| **ElevenLabs** | eleven_v4 (default), eleven_v3, eleven_multilingual_v2, eleven_flash_v2_5, eleven_flash_v2 | Prosody context (previous/next chunk awareness) |
+| **ElevenLabs** | eleven_v4 (default), eleven_v3, eleven_multilingual_v2, eleven_flash_v2_5, eleven_flash_v2 | Prosody context (previous/next chunk awareness); speaking speed |
 | **Google**, Gemini API | gemini-3.8-flash-tts, gemini-3.8-flash-lite-tts | Style prompts; WAV output only; needs just `GOOGLE_API_KEY` |
 | **Google**, Cloud TTS | chirp3-hd (default), gemini-2.5-flash-tts, gemini-2.5-pro-tts, gemini-2.5-flash-lite-preview-tts, gemini-3.1-flash-tts-preview | Style prompts for the Gemini models, which need the `aiplatform.endpoints.predict` permission |
 
@@ -111,6 +111,24 @@ client.generate_file(
 )
 ```
 
+### Speaking speed
+
+`generate_audio` and `synthesize_script` take `speed` (ElevenLabs only, 1.0 = normal, 0.7 to 1.2):
+
+```python
+result = client.generate_audio(
+    text="The parrot is no more.",
+    voice_id="JBFqnCBsd6RMkjVDRZzb",
+    model_id="eleven_multilingual_v2",
+    speed=0.8,
+)
+```
+
+- The voice's other settings are kept. They are read first, which costs one
+  extra request per call.
+- Tested with `eleven_multilingual_v2`, not yet with the default `eleven_v4`.
+- Google raises a `ValueError`. `generate_file` and the CLI have no `speed` yet.
+
 ### A script with timing
 
 When you need to know *when* each line is spoken (narration that drives a
@@ -140,7 +158,7 @@ for line in track.lines:
 - Each line is its own request, so durations are measured, not estimated.
   Neighbouring lines go along as prosody context (ElevenLabs).
 - Segments are cached by a hash of what decides the audio (provider, model,
-  voice, text, prompt): edit one line and only that line is synthesized
+  voice, text, prompt, and `speed` if set): edit one line and only that line is synthesized
   again; a fully cached run needs no API key.
 - Leading/trailing silence is trimmed (`SilenceTrim`, default -45.2 dBFS with
   a 40 ms margin; `trim=None` turns it off), so `pause_after_s` is the gap
