@@ -1,8 +1,12 @@
 """Data models for TTS providers."""
 
 from dataclasses import dataclass, field
+from typing import Literal
 
 from pydantic import BaseModel, Field
+
+# What a provider counts when it limits the text of one request.
+TextUnit = Literal["bytes", "characters"]
 
 
 class VoiceInfo(BaseModel):
@@ -35,7 +39,8 @@ class ProviderCapabilities:
     default_model: str
     audio_formats: list[str]
     default_audio_format: str
-    max_text_bytes: int
+    max_text_length: int  # per request, in text_length_unit
+    text_length_unit: TextUnit
     supports_prosody_context: bool
     supports_voice_prompt: bool
     supports_ssml: bool

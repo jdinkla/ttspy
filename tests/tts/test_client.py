@@ -8,12 +8,14 @@ import pytest
 
 from tts.client import TTSClient, join_audio
 from tts.models import ProviderCapabilities, TTSResult, VoiceInfo
+from tts.providers import get_provider
 
 
 def _make_provider(
     prosody: bool = False,
     voice_prompt: bool = False,
-    max_text_bytes: int = 5000,
+    max_text_length: int = 5000,
+    text_length_unit: str = "characters",
 ) -> MagicMock:
     """Create a mock provider with configurable capabilities."""
     provider = MagicMock()
@@ -23,7 +25,8 @@ def _make_provider(
         default_model="default-model",
         audio_formats=["mp3"],
         default_audio_format="mp3",
-        max_text_bytes=max_text_bytes,
+        max_text_length=max_text_length,
+        text_length_unit=text_length_unit,
         supports_prosody_context=prosody,
         supports_voice_prompt=voice_prompt,
         supports_ssml=False,
@@ -187,7 +190,7 @@ class TestTTSClientLogUsage:
 class TestTTSClientGenerateFile:
     def test_single_chunk(self, tmp_path):
         client = TTSClient()
-        mock_provider = _make_provider(max_text_bytes=5000)
+        mock_provider = _make_provider(max_text_length=5000)
         client._provider = mock_provider
 
         text_file = tmp_path / "input.md"
@@ -202,7 +205,7 @@ class TestTTSClientGenerateFile:
 
     def test_multiple_chunks(self, tmp_path):
         client = TTSClient()
-        mock_provider = _make_provider(max_text_bytes=30, prosody=True)
+        mock_provider = _make_provider(max_text_length=30, prosody=True)
         # Return different audio for each chunk
         mock_provider.generate_audio.side_effect = [
             TTSResult(audio_data=b"part1", mime_type="audio/mpeg", provider="mock", model="m"),
@@ -277,3 +280,66 @@ class TestWavOutput:
         assert result == tmp_path / "audio.wav"
         assert result.exists()
         assert not (tmp_path / "audio.mp3").exists()
+
+
+class TestGenerateFileChunking:
+    """generate_file with a text that needs more than one request."""
+
+    @staticmethod
+    def _client(audio: list[bytes], **limits) -> TTSClient:
+        client = TTSClient()
+        client._provider = _make_provider(**limits)
+        client._provider.generate_audio.side_effect = [
+            TTSResult(audio_data=a, mime_type="", provider="mock", model="m") for a in audio
+        ]
+        return client
+
+    @pytest.mark.parametrize("output_format", ["LINEAR16", "wav_24000"])
+    def test_wav_chunks_become_one_valid_wav(self, tmp_path, output_format):
+        client = self._client([_wav(b"\x01\x00" * 2400), _wav(b"\x02\x00" * 1200)], max_text_length=30)
+        text_file = tmp_path / "input.txt"
+        text_file.write_text("First paragraph here.\n\nSecond paragraph here.")
+        result = client.generate_file(text_file, tmp_path / "audio.wav", voice_id="v1", output_format=output_format)
+        with wave.open(str(result)) as w:
+            assert w.getnframes() / w.getframerate() == pytest.approx(0.1 + 0.05)
+            assert w.readframes(w.getnframes()) == b"\x01\x00" * 2400 + b"\x02\x00" * 1200
+
+    def test_single_wav_chunk_is_written_unchanged(self, tmp_path):
+        audio = _wav(b"\x01\x00" * 10) + b"LIST trailing chunk"
+        text_file = tmp_path / "input.txt"
+        text_file.write_text("Hello.")
+        result = self._client([audio]).generate_file(
+            text_file, tmp_path / "audio.wav", voice_id="v1", output_format="LINEAR16",
+        )
+        assert result.read_bytes() == audio
+
+    @pytest.mark.parametrize("output_format", ["OGG_OPUS", "MULAW", "ALAW"])
+    def test_unjoinable_format_fails_before_any_request(self, tmp_path, output_format):
+        client = self._client([b"a", b"b"], max_text_length=30)
+        text_file = tmp_path / "input.txt"
+        text_file.write_text("First paragraph here.\n\nSecond paragraph here.")
+        with pytest.raises(ValueError, match=f"2 chunks, and {output_format}"):
+            client.generate_file(text_file, tmp_path / "audio.ogg", voice_id="v1", output_format=output_format)
+        client._provider.generate_audio.assert_not_called()
+
+    def test_unjoinable_format_is_fine_for_one_chunk(self, tmp_path):
+        text_file = tmp_path / "input.txt"
+        text_file.write_text("Hello.")
+        result = self._client([b"OggS"]).generate_file(
+            text_file, tmp_path / "audio.ogg", voice_id="v1", output_format="OGG_OPUS",
+        )
+        assert result.read_bytes() == b"OggS"
+
+    def test_google_chunks_of_german_text_stay_within_4000_bytes(self, tmp_path):
+        client = self._client([b"x"] * 10)
+        client._provider.capabilities = get_provider("google").capabilities
+        text_file = tmp_path / "input.txt"
+        text_file.write_text("Über die Brücke gehen süße Mädchen täglich. " * 200, encoding="utf-8")
+        client.generate_file(text_file, tmp_path / "audio.mp3", voice_id="v1")
+        sizes = [len(c.kwargs["text"].encode("utf-8")) for c in client._provider.generate_audio.call_args_list]
+        assert len(sizes) > 1
+        assert 3900 < max(sizes) <= 4000
+
+    def test_providers_declare_the_documented_unit(self):
+        units = {n: get_provider(n).capabilities.text_length_unit for n in ("google", "elevenlabs")}
+        assert units == {"google": "bytes", "elevenlabs": "characters"}

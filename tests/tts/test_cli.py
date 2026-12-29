@@ -41,7 +41,8 @@ class TestProvidersCommand:
         mock_provider.capabilities = ProviderCapabilities(
             models=["m1"], default_model="m1",
             audio_formats=["mp3"], default_audio_format="mp3",
-            max_text_bytes=5000,
+            max_text_length=5000,
+            text_length_unit="characters",
             supports_prosody_context=True,
             supports_voice_prompt=False,
             supports_ssml=False,

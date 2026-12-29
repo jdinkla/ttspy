@@ -96,7 +96,9 @@ class GoogleTTSProvider(BaseTTSProvider):
             default_model=cfg.default_model,
             audio_formats=["MP3", "LINEAR16", "OGG_OPUS", "MULAW", "ALAW"],
             default_audio_format="MP3",
-            max_text_bytes=4000,
+            # Gemini on Cloud TTS allows 4000 bytes, Chirp 3 HD 5000; the Gemini API documents no limit.
+            max_text_length=4000,
+            text_length_unit="bytes",
             supports_prosody_context=False,
             supports_voice_prompt=True,
             supports_ssml=True,

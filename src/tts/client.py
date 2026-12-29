@@ -15,6 +15,9 @@ from .text_utils import normalize_for_speech, split_text_into_chunks, strip_mark
 
 _log_lock = threading.Lock()
 
+# Formats whose chunks join_audio can put into one file, by the start of their name.
+_JOINABLE_FORMATS = ("mp3", "wav", "linear16", "pcm")
+
 
 def audio_path_for(path: Path, audio: bytes) -> Path:
     """Return ``path``, with ``.mp3`` replaced by ``.wav`` when the audio is WAV."""
@@ -25,7 +28,7 @@ def audio_path_for(path: Path, audio: bytes) -> Path:
 
 def join_audio(parts: list[bytes]) -> bytes:
     """Join chunks into one file. WAV chunks each have a header, so they are
-    merged; other formats are simply appended."""
+    merged. MP3 and raw PCM are simply appended."""
     if len(parts) < 2 or not all(p.startswith(b"RIFF") for p in parts):
         return b"".join(parts)
     buffer = io.BytesIO()
@@ -190,18 +193,28 @@ class TTSClient:
 
         Returns:
             Path to the generated audio file.
+
+        Raises:
+            ValueError: If the text needs several chunks and ``output_format``
+                can't be joined (OGG_OPUS, MULAW, ALAW).
         """
         text_path = Path(text_path)
         output_path = Path(output_path)
 
         provider = self._get_provider()
-        max_chars = provider.capabilities.max_text_bytes
+        caps = provider.capabilities
 
         # Read and preprocess text
         raw_text = text_path.read_text(encoding="utf-8")
         clean_text = strip_markdown(raw_text)
         clean_text = normalize_for_speech(clean_text)
-        chunks = split_text_into_chunks(clean_text, max_chars=max_chars)
+        chunks = split_text_into_chunks(clean_text, max_length=caps.max_text_length, unit=caps.text_length_unit)
+
+        if len(chunks) > 1 and output_format and not output_format.lower().startswith(_JOINABLE_FORMATS):
+            raise ValueError(
+                f"The text needs {len(chunks)} chunks, and {output_format} audio can't be joined into one file. "
+                "Use MP3 or WAV."
+            )
 
         print(f"Processing {len(chunks)} chunk(s)...")
 

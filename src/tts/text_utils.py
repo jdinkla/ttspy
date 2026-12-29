@@ -1,6 +1,9 @@
 """Text preprocessing utilities for TTS."""
 
 import re
+from collections.abc import Callable
+
+from .models import TextUnit
 
 
 def strip_markdown(text: str) -> str:
@@ -99,46 +102,69 @@ def normalize_for_speech(text: str) -> str:
     return text
 
 
-def split_text_into_chunks(text: str, max_chars: int = 5000) -> list[str]:
-    """Split text into chunks at paragraph boundaries.
+# Where to split a paragraph that is too long, best place first: after a sentence, then between words.
+_SPLIT_POINTS = (r"(?<=[.!?])(?=\s)|(?<=[。！？])", r"(?=\s)")
+
+
+def split_text_into_chunks(text: str, max_length: int = 5000, unit: TextUnit = "characters") -> list[str]:
+    """Split text into chunks of at most ``max_length``, at paragraph boundaries.
 
     1. Split by paragraphs (\\n\\n)
-    2. Greedily accumulate paragraphs into chunks up to max_chars
-    3. If a single paragraph exceeds the limit, split by sentences
+    2. Greedily accumulate paragraphs into chunks up to max_length
+    3. If a single paragraph exceeds the limit, split by sentences. A sentence
+       that is too long is split between words, a word between characters.
+
+    Args:
+        text: The text to split.
+        max_length: Maximum length of a chunk, counted in ``unit``.
+        unit: "characters", or "bytes" for the UTF-8 size (umlauts take 2 bytes, CJK 3).
     """
-    paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
+
+    def fits(chunk: str) -> bool:
+        return (len(chunk.encode("utf-8")) if unit == "bytes" else len(chunk)) <= max_length
+
     chunks: list[str] = []
     current_chunk = ""
 
-    for para in paragraphs:
-        if len(para) > max_chars:
-            # Flush current chunk first
-            if current_chunk:
-                chunks.append(current_chunk.strip())
-                current_chunk = ""
-            # Split long paragraph by sentences
-            sentences = re.split(r"(?<=[.!?])\s+", para)
-            sentence_chunk = ""
-            for sentence in sentences:
-                if sentence_chunk and len(sentence_chunk) + len(sentence) + 1 > max_chars:
-                    chunks.append(sentence_chunk.strip())
-                    sentence_chunk = ""
-                if sentence_chunk:
-                    sentence_chunk += " " + sentence
-                else:
-                    sentence_chunk = sentence
-            if sentence_chunk:
-                chunks.append(sentence_chunk.strip())
-        elif current_chunk and len(current_chunk) + len(para) + 2 > max_chars:
-            chunks.append(current_chunk.strip())
+    for para in (p.strip() for p in text.split("\n\n")):
+        if not para:
+            continue
+        joined = f"{current_chunk}\n\n{para}" if current_chunk else para
+        if fits(joined):
+            current_chunk = joined
+            continue
+        if current_chunk:
+            chunks.append(current_chunk)
+        if fits(para):
             current_chunk = para
         else:
-            if current_chunk:
-                current_chunk += "\n\n" + para
-            else:
-                current_chunk = para
+            chunks.extend(_split_long(para, fits, _SPLIT_POINTS))
+            current_chunk = ""
 
     if current_chunk:
-        chunks.append(current_chunk.strip())
+        chunks.append(current_chunk)
 
+    return chunks
+
+
+def _split_long(text: str, fits: Callable[[str], bool], split_points: tuple[str, ...]) -> list[str]:
+    """Split text that doesn't fit at the first split point, using the next ones for pieces still too long."""
+    if len(text) < 2:
+        return [text]
+    pieces = re.split(split_points[0], text) if split_points else list(text)
+    chunks: list[str] = []
+    current = ""
+    for piece in pieces:
+        if fits((current + piece).strip()):
+            current += piece
+            continue
+        if current.strip():
+            chunks.append(current.strip())
+        if fits(piece.strip()):
+            current = piece
+        else:
+            *full, current = _split_long(piece.strip(), fits, split_points[1:])
+            chunks.extend(full)
+    if current.strip():
+        chunks.append(current.strip())
     return chunks

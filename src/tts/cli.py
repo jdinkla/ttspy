@@ -23,7 +23,7 @@ def providers_command(args: argparse.Namespace) -> int:
             print(f"  Models:          {', '.join(caps.models)}")
             print(f"  Default model:   {caps.default_model}")
             print(f"  Audio formats:   {', '.join(caps.audio_formats)}")
-            print(f"  Max text bytes:  {caps.max_text_bytes}")
+            print(f"  Max text length: {caps.max_text_length} {caps.text_length_unit}")
             print(f"  Voice prompt:    {prompt_support}")
             print(f"  Prosody context: {prosody_support}")
         except Exception:

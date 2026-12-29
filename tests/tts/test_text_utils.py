@@ -1,5 +1,6 @@
 """Tests for tts.text_utils — strip_markdown, normalize_for_speech, split_text_into_chunks."""
 
+import pytest
 
 from tts.text_utils import (
     _caps_line_to_speech,
@@ -182,25 +183,25 @@ class TestNormalizeForSpeech:
 class TestSplitTextIntoChunks:
     def test_short_text_single_chunk(self):
         text = "Hello world."
-        chunks = split_text_into_chunks(text, max_chars=100)
+        chunks = split_text_into_chunks(text, max_length=100)
         assert len(chunks) == 1
         assert chunks[0] == "Hello world."
 
     def test_paragraphs_within_limit(self):
         text = "Para one.\n\nPara two.\n\nPara three."
-        chunks = split_text_into_chunks(text, max_chars=100)
+        chunks = split_text_into_chunks(text, max_length=100)
         assert len(chunks) == 1
 
     def test_paragraphs_exceeding_limit(self):
         text = "A" * 50 + "\n\n" + "B" * 50
-        chunks = split_text_into_chunks(text, max_chars=60)
+        chunks = split_text_into_chunks(text, max_length=60)
         assert len(chunks) == 2
         assert "A" in chunks[0]
         assert "B" in chunks[1]
 
     def test_long_paragraph_split_by_sentences(self):
         sentences = "First sentence. Second sentence. Third sentence."
-        chunks = split_text_into_chunks(sentences, max_chars=30)
+        chunks = split_text_into_chunks(sentences, max_length=30)
         assert len(chunks) >= 2
         assert all(len(c) <= 30 for c in chunks)
 
@@ -210,12 +211,12 @@ class TestSplitTextIntoChunks:
     def test_whitespace_only(self):
         assert split_text_into_chunks("   \n\n   ") == []
 
-    def test_respects_max_chars(self):
+    def test_respects_max_length(self):
         text = "Short. " * 200  # ~1400 chars
-        chunks = split_text_into_chunks(text, max_chars=100)
+        chunks = split_text_into_chunks(text, max_length=100)
         assert all(len(c) <= 100 for c in chunks)
 
-    def test_default_max_chars(self):
+    def test_default_max_length(self):
         # Default is 5000
         short_text = "Hello."
         chunks = split_text_into_chunks(short_text)
@@ -223,11 +224,42 @@ class TestSplitTextIntoChunks:
 
     def test_preserves_paragraph_breaks(self):
         text = "Para one.\n\nPara two."
-        chunks = split_text_into_chunks(text, max_chars=1000)
+        chunks = split_text_into_chunks(text, max_length=1000)
         assert "\n\n" in chunks[0]
 
     def test_multiple_paragraphs_accumulate(self):
         paras = ["Word." for _ in range(10)]
         text = "\n\n".join(paras)
-        chunks = split_text_into_chunks(text, max_chars=1000)
+        chunks = split_text_into_chunks(text, max_length=1000)
         assert len(chunks) == 1
+
+    @pytest.mark.parametrize("text", [
+        "Über die Brücke gehen süße Mädchen täglich. " * 30,
+        "\n\n".join(["Größe zählt für Bäcker."] * 30),
+        "今日は天気がいいですね。散歩に行きましょう！" * 30,
+        "🦜 " * 300,
+        "🦜" * 300,
+        "ü" * 1000,
+    ])
+    @pytest.mark.parametrize("limit", [99, 100, 101])
+    def test_multibyte_text_stays_within_the_byte_limit(self, text, limit):
+        chunks = split_text_into_chunks(text, max_length=limit, unit="bytes")
+        assert all(0 < len(c.encode("utf-8")) <= limit for c in chunks)
+        assert "".join("".join(chunks).split()) == "".join(text.split())  # nothing lost
+
+    def test_unit_decides_what_is_counted(self):
+        text = "ü" * 40 + "\n\n" + "ü" * 40
+        assert len(split_text_into_chunks(text, max_length=100)) == 1
+        assert len(split_text_into_chunks(text, max_length=100, unit="bytes")) == 2
+
+    def test_long_paragraph_is_split_after_sentences(self):
+        chunks = split_text_into_chunks("Schöne Grüße! Bis später. Tschüss.", max_length=30, unit="bytes")
+        assert chunks == ["Schöne Grüße! Bis später.", "Tschüss."]
+        assert split_text_into_chunks("今日は。明日は。", max_length=15, unit="bytes") == ["今日は。", "明日は。"]
+
+    def test_long_sentence_is_split_between_words(self):
+        chunks = split_text_into_chunks("one two three four. Five.", max_length=10)
+        assert chunks == ["one two", "three", "four.", "Five."]
+
+    def test_long_word_is_split_between_characters(self):
+        assert split_text_into_chunks("abcdefgh ij", max_length=5) == ["abcde", "fgh", "ij"]

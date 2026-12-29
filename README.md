@@ -84,6 +84,10 @@ Into something a voice engine can actually read:
 
 > Section 12.3 — Coverage Limits For Wildfire and Liability version 2.1
 
+Chunks stay within the provider's limit per request, in the unit the provider counts: 4,000 bytes for Google, 5,000 characters for ElevenLabs. Splits fall between paragraphs, then sentences, and only inside a sentence if it is too long on its own.
+
+`generate_file` joins the chunks into one file for MP3, WAV and raw PCM. `OGG_OPUS`, `MULAW` and `ALAW` can't be joined: a text that needs several chunks raises a `ValueError` before anything is sent.
+
 ## As a library
 
 ```python

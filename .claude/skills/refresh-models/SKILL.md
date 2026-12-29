@@ -70,8 +70,8 @@ here.
      - **Google** `_is_gemini_model` (`gemini*`): short voice names,
        `model_name` and prompt. Anything else takes the Chirp path with
        prefixed voice names, so a new non-Gemini, non-Chirp family needs code.
-     - **ElevenLabs**: one `max_text_bytes=5000` for all models. A model
-       with a lower limit (e.g. v3) needs code.
+     - **ElevenLabs**: one `max_text_length=5000` (characters) for all models, the
+       limit of `eleven_v3`. A model with a lower limit needs code.
    - Read each candidate's migration or "what's new" notes for request
      parameters it rejects or newly requires. Put these in the proposal,
      not just the id change.

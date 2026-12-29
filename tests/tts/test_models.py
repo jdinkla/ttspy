@@ -50,4 +50,4 @@ class TestProviderCapabilities:
         assert "chirp3-hd" in caps.models
         assert caps.supports_voice_prompt is True
         assert caps.supports_prosody_context is False
-        assert caps.max_text_bytes == 4000
+        assert (caps.max_text_length, caps.text_length_unit) == (4000, "bytes")

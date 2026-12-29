@@ -43,7 +43,9 @@ class ElevenLabsProvider(BaseTTSProvider):
                 "wav_16000", "wav_22050", "wav_24000", "wav_44100", "wav_48000",
             ],
             default_audio_format="mp3_44100_128",
-            max_text_bytes=5000,
+            # The limit of eleven_v3; the other models allow more.
+            max_text_length=5000,
+            text_length_unit="characters",
             supports_prosody_context=True,
             supports_voice_prompt=False,
             supports_ssml=False,
