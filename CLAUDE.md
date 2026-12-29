@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-**ttspy** is a multi-provider text-to-speech Python library with CLI. It supports ElevenLabs and Google Cloud TTS (Chirp 3 HD + Gemini) through a unified interface.
+**ttspy** is a multi-provider text-to-speech Python library with CLI. It supports ElevenLabs and Google (Chirp 3 HD + Gemini, via Cloud TTS and the Gemini API) through a unified interface.
 
 ## Tech Stack
 
@@ -27,7 +27,7 @@ src/tts/
     __init__.py        # Provider registry (get_provider, list_providers)
     base.py            # BaseTTSProvider ABC - interface + validation + API key + list_models default
     google.py          # Google: Cloud TTS (Chirp3-HD, Gemini 2.5/3.1) + Gemini API (Gemini 3.8+)
-    elevenlabs.py      # ElevenLabs provider (v3, multilingual_v2, turbo_v2_5, flash_v2_5, turbo_v2)
+    elevenlabs.py      # ElevenLabs provider (v4, v3, multilingual_v2, flash_v2_5, flash_v2)
 tests/tts/             # Mirrors src structure, uses mocks (no real API calls)
 ```
 
@@ -60,7 +60,7 @@ just coverage    # uv run pytest --cov=src/tts --cov-report=term --cov-report=ht
 Learnings from `/refresh-models` runs; the skill has the procedure, this is what the docs are actually like.
 
 - **A docs claim isn't settled until a live call confirms it.** Provider pages contradict each other (ElevenLabs' models page says `eleven_v4` is Text-to-Dialogue only, its `/v4` page and a live call show plain TTS works). To probe a model that isn't declared yet, `tts test` won't do: it validates against the config and can't send `previous_text`/`next_text`. Point `$TTSPY_MODEL_CONFIG` at a scratch YAML that declares the model and call `get_provider(...).generate_audio(...)` from a script.
-- **Check which API a deprecation page covers.** Google's Gemini API deprecations page (`ai.google.dev/gemini-api/docs/deprecations`, now redirects to `aistudio.google.com`) covers the Gemini API, not Cloud TTS, which we use. Cloud TTS release notes lag (newest entry was 2025-12-30 in Nov 2026); the `gemini-tts` docs page is more current. Its page says the 3.8 TTS models are Agent Platform only, but they work on the Gemini API with a plain API key (live-tested 2026-12-24).
+- **Check which API a deprecation page covers.** Google's Gemini API deprecations page (`ai.google.dev/gemini-api/docs/deprecations`, now redirects to `aistudio.google.com`) covers the Gemini API, not Cloud TTS. We use both: its dates apply to our 3.8 models, not to the 2.5/3.1 models and Chirp, which we call through Cloud TTS. Cloud TTS release notes lag (newest entry was 2025-12-30 in Nov 2026); the `gemini-tts` docs page is more current. Its page says the 3.8 TTS models are Agent Platform only, but they work on the Gemini API with a plain API key (live-tested 2026-12-24).
 - **The live list overstates TTS-readiness.** ElevenLabs' `can_do_text_to_speech` is true for agent/WebSocket-oriented models (`eleven_v4_turbo`, `eleven_v3_conversational`). `tts audit` drift means "look", not "add".
 - **Pages are long; fetchers read them partly.** ElevenLabs' models page (~60k chars) and changelog (~200k) get truncated or summarized, and summaries can be wrong. Ask the fetcher targeted questions with exact model ids, ask for verbatim quotes, and treat summary-only claims as unverified.
 - **Grep the consumers before retiring or re-defaulting.** `grep -rn "<id>" ../on-cue ../Polyptych-media-creator --include='*.py' --include='*.yaml'` shows which ids are pinned explicitly (`script.yaml` `model:`, `audio-presets.yaml`).

@@ -2,7 +2,7 @@
 
 Your text has things to say. Let it.
 
-ttspy turns text files into spoken audio through ElevenLabs and Google Cloud TTS — same interface, your choice of voice. It handles the unglamorous parts: stripping markdown, normalizing `$18,440` into words a voice engine won't butcher, chunking long documents at paragraph boundaries so prosody doesn't fall off a cliff mid-sentence.
+ttspy turns text files into spoken audio through ElevenLabs and Google (Cloud TTS and the Gemini API) — same interface, your choice of voice. It handles the unglamorous parts: stripping markdown, normalizing `$18,440` into words a voice engine won't butcher, chunking long documents at paragraph boundaries so prosody doesn't fall off a cliff mid-sentence.
 
 ## Quick start
 
@@ -39,6 +39,8 @@ tts audit
 tts audit --provider elevenlabs --format json
 tts audit --strict   # exit 1 on drift (for CI)
 ```
+
+`tts test` and `tts generate` log each request (model, voice, text size, duration) to `usage.jsonl` in the current folder.
 
 ## Providers
 
@@ -89,6 +91,12 @@ Chunks stay within the provider's limit per request, in the unit the provider co
 `generate_file` joins the chunks into one file for MP3, WAV and raw PCM. `OGG_OPUS`, `MULAW` and `ALAW` can't be joined: a text that needs several chunks raises a `ValueError` before anything is sent.
 
 ## As a library
+
+ttspy is not on PyPI; the `ttspy` listed there is a different project. Install it from GitHub:
+
+```bash
+uv add git+https://github.com/jdinkla/ttspy.git --tag v0.4.1
+```
 
 ```python
 from tts.client import TTSClient
@@ -184,6 +192,7 @@ That's it. The client and CLI pick it up automatically.
 just build       # install dependencies
 just test        # run tests
 just coverage    # tests + coverage report
+just lint        # ruff
 ```
 
 Tests use mocks throughout — no API keys needed, no network calls made.

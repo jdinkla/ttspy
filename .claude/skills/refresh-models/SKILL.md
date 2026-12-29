@@ -23,7 +23,7 @@ An unknown value: list the valid options and stop.
 | Argument | Config entry | Live signal (`tts audit`) | Docs |
 |---|---|---|---|
 | `elevenlabs` | `providers.elevenlabs` | yes | `elevenlabs.io/docs` (models page, changelog) |
-| `google` | `providers.google` | **no**, docs only | `cloud.google.com/text-to-speech/docs` (Chirp 3 HD, Gemini-TTS, release notes) |
+| `google` | `providers.google` | **no**, docs only | Cloud TTS: `cloud.google.com/text-to-speech/docs` (Chirp 3 HD, Gemini-TTS, release notes); Gemini API (3.8+): `ai.google.dev/gemini-api/docs` (`speech-generation`, `deprecations`, `changelog`) |
 | `all` | all of the above | | run each in sequence |
 
 If any fetch returns 4xx, do not retry that URL; switch to an alternative or
@@ -70,6 +70,8 @@ here.
      - **Google** `_is_gemini_model` (`gemini*`): short voice names,
        `model_name` and prompt. Anything else takes the Chirp path with
        prefixed voice names, so a new non-Gemini, non-Chirp family needs code.
+       `_uses_gemini_api` sends every `gemini*` id except 2.5 and 3.1 to the
+       Gemini API (WAV only); a new one served by Cloud TTS only needs code.
      - **ElevenLabs**: one `max_text_length=5000` (characters) for all models, the
        limit of `eleven_v3`. A model with a lower limit needs code.
    - Read each candidate's migration or "what's new" notes for request
@@ -125,7 +127,7 @@ here.
 4. Re-run `uv run tts audit` and confirm the accepted drift is gone and any
    remaining drift is explained.
 5. Create the agreed Backlog tasks (follow
-   `backlog instructions task-creation`), then commit the config change on
+   `backlog instructions authoring`), then commit the config change on
    its own.
 
 ## Notes
